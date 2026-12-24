@@ -1,0 +1,17 @@
+# Copy to .dev.vars for `wrangler dev`. Never commit the real file.
+SUPABASE_SERVICE_ROLE_KEY=
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_WEBHOOK_SECRET=
+SETUP_KEY=
+TMDB_READ_TOKEN=
+# Optional: same string you type into a GitHub webhook "Secret" box
+GITHUB_WEBHOOK_SECRET=
+# Optional v2 tuning (defaults in brackets)
+# MIN_POPULARITY=30
+# MIN_RATING=0
+# MAX_RELEASES_PER_RUN=5
+# AUTO_MUTE_AT_STRIKES=5
+# HEALTH_FAIL_THRESHOLD=2
+# DIGEST_ENABLED=true
+# ALLOWED_DOMAINS=example.com
+# BANNED_WORDS=someword,otherword
