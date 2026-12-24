@@ -17,3 +17,8 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run bundle
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: VM agent safety tests
+        run: python3 -m unittest discover -s vm-agent -v

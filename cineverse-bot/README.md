@@ -59,6 +59,18 @@ moderator first (profanity/scam is refused), capped at 20/hour per chat
 (`AI_RATE_PER_HOUR`), and AI replies are HTML-escaped so model output can't break
 or inject Telegram markup. Admins are exempt from the cap and moderation.
 
+## Optional: VM agent bot (AI chat that can operate your VM)
+
+The Worker bot above can never touch a VM — Cloudflare Workers have no shell
+or filesystem. If you want ChatGPT-style chat **with real VM powers**, there is
+a companion program in [`vm-agent/`](vm-agent/README.md): a Python agent that
+runs *on* your Ubuntu VM (separate BotFather bot), chats normally, and can
+inspect your project folder, check services, and — only after your
+`/confirm CODE` in Telegram — run commands, write files, restart allowlisted
+services, or `git pull`. Admin-chat-only, secret files blocked, destructive
+commands denied, everything audit-logged. See `vm-agent/README.md` for the
+honest security model and setup (~10 min, no pip installs).
+
 ## Upgrading from v1/v2 (about 5 minutes)
 
 Your existing data and commands keep working. The bot also runs fine *before* you
@@ -169,6 +181,7 @@ Everything from v1/v2, plus the bold new ones:
 - `sql/001_*.sql` — v1 tables (notifications, strikes, bans) · `sql/002_advanced.sql` — v2 tables (mutes, review queue, scheduling, health history, dedupe) · `sql/003_ai_chat.sql` — v2.1 chat memory
 - `src/components/moderation/ModerationPanel.tsx` — optional moderator dashboard **for the site repo** (it needs the site's React/Supabase deps, so it is excluded from this Worker's typecheck; copy it into the site when you use it)
 - `supabase/001_cineverse_bot.sql` — the separate server-side moderation RPC schema for community chat (unchanged from v1)
+- `vm-agent/` — optional Python VM agent bot (AI chat + guarded VM tools, systemd unit, safety tests). See `vm-agent/README.md`.
 - `test/` — `node --test` unit tests (moderation, spam windows, utilities, AI chat with a fake model). Run `npm test` (needs Node ≥ 22).
 - `dist/worker.js` — ready bundle; regenerate with `npm run bundle`
 - `.github/workflows/ci.yml` — typecheck + tests + bundle on every push/PR
