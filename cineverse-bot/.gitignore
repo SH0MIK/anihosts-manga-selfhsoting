@@ -1,6 +1,0 @@
-node_modules
-.dev.vars
-.wrangler
-# Keep the ready-to-paste bundle, ignore anything else generated in dist/
-dist/*
-!dist/worker.js
