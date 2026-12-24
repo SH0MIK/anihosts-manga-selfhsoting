@@ -12,6 +12,17 @@ This is a separate, mobile-friendly admin surface for the Manga-host D1 database
 - Re-selecting the same file in the same browser session can resume from the saved batch ID and D1 row count.
 - The dashboard does not create published manga, chapter releases, artwork records, or page URLs yet. Staged rows are preserved for the next normalization/mapping phase.
 
+## Deployed Worker
+
+The `manga-admin` Worker has been deployed in the separate Manga-host Cloudflare account and its workers.dev subdomain is enabled:
+
+- Dashboard: https://manga-admin.anivault-beta.workers.dev/
+- Health endpoint: https://manga-admin.anivault-beta.workers.dev/api/health
+- D1 binding: `DB` → `manga_catalog`
+- Static assets: `ASSETS`
+
+The Worker is deployed, but admin access remains locked until the owner adds the `ADMIN_TOKEN` secret in Cloudflare. In Workers & Pages, open `manga-admin` → Settings → Variables and Secrets → Add → Secret. Set the variable name to `ADMIN_TOKEN` and paste the private token supplied to the owner. Do not add it to Git, Wrangler config, or the HTML source.
+
 ## Deploy
 
 The Worker name is `manga-admin`. Its D1 binding is `DB`, and its static asset binding is `ASSETS`.
