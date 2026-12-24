@@ -1,6 +1,17 @@
 # Anihosts Manga
 
-This repository is the code and operating guide for the Anihosts manga catalogue project. It contains application scripts and documentation. It does not contain the live collection database or chapter image files.
+This repository's `main` branch is the code and operating guide for the Anihosts manga catalogue project. Large catalogue data stays in GitHub Release assets instead of Git history. Chapter image files are not included in these snapshots.
+
+## Public data snapshots
+
+The repository is public, so its release assets are public too. The project tree in `main` holds the code and structure; the releases below hold the large data files.
+
+| Release | Contents | Restore |
+|---|---|---|
+| [`catalogue-2026-12-24`](https://github.com/cyng121/anihosts-manga-selfhsoting/releases/tag/catalogue-2026-12-24) | Six checksummed workspace data archives and the full-snapshot restore helper. Local caches, credentials, logs and image files are excluded. | Download all release assets, then run `python restore_snapshot.py PATH_TO_FRESH_CHECKOUT` with Python 3.12+ and `zstandard` installed. |
+| [`csv-snapshot-2026-12-24`](https://github.com/cyng121/anihosts-manga-selfhsoting/releases/tag/csv-snapshot-2026-12-24) | All 56 CSV files from the D-drive project workspace, with a manifest mapping each unique asset name to its original relative path and SHA-256. Credential-like text is redacted in five public CSV copies; local originals are unchanged. | Download all release assets into one folder, then run `python catalog-pipeline/scripts/tools/restore_csv_snapshot.py PATH_TO_ASSET_FOLDER --destination PATH_TO_CHECKOUT`. The script validates every asset before writing and refuses to overwrite files. |
+
+Snapshots are point-in-time exports. They do not include a live connection to the dashboard, Cloudflare, ImgDB, or source websites.
 
 ## Current state
 
