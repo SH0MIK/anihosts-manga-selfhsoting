@@ -11,6 +11,7 @@ The repository is public, so its release assets are public too. The project tree
 | [`catalogue-2026-12-24`](https://github.com/cyng121/anihosts-manga-selfhsoting/releases/tag/catalogue-2026-12-24) | Six checksummed workspace data archives and the full-snapshot restore helper. Local caches, credentials, logs and image files are excluded. | Download all release assets, then run `python restore_snapshot.py PATH_TO_FRESH_CHECKOUT` with Python 3.12+ and `zstandard` installed. |
 | [`csv-snapshot-2026-12-24`](https://github.com/cyng121/anihosts-manga-selfhsoting/releases/tag/csv-snapshot-2026-12-24) | All 56 CSV files from the D-drive project workspace, with a manifest mapping each unique asset name to its original relative path and SHA-256. Credential-like text is redacted in five public CSV copies; local originals are unchanged. | Download all release assets into one folder, then run `python catalog-pipeline/scripts/tools/restore_csv_snapshot.py PATH_TO_ASSET_FOLDER --destination PATH_TO_CHECKOUT`. The script validates every asset before writing and refuses to overwrite files. |
 | [`live-session-2026-12-25`](https://github.com/cyng121/anihosts-manga-selfhsoting/releases/tag/live-session-2026-12-25) | Point-in-time export of all-source titles, IDs, posters, banners, chapters and page URLs, plus Main CSV, collector status and checksums. | Download all assets to keep this checkpoint. It preserves exported rows and URLs; live worker queues do not automatically resume from it. |
+| [`live-session-2026-12-25-final`](https://github.com/cyng121/anihosts-manga-selfhsoting/releases/tag/live-session-2026-12-25-final) | Latest checkpoint captured while Paused: 47 Main titles, 198 volumes, 1,699 chapters and 38,475 pages, with all-source CSVs and checksums. | The same dashboard process can resume without losing its in-memory queue if it stays running. A restarted process can use the CSV backup, but does not automatically resume that queue. |
 
 Snapshots are point-in-time exports. They do not include a live connection to the dashboard, Cloudflare, ImgDB, or source websites. The live dashboard can continue to collect after a checkpoint, so later session rows need another export to be preserved.
 
@@ -21,7 +22,7 @@ Checked on 25 December 2026. The local dashboard is running at [http://127.0.0.1
 | Area | Current state |
 |---|---|
 | Main preview | 47 titles, 198 volumes, 1,699 chapters and 38,475 page URLs |
-| Collectors running | Atsu, FanFox and MangaKatana |
+| Collector status | Atsu, FanFox and MangaKatana are paused in the current process. Resume that same process to retain its in-memory queue. |
 | Sources configured | 19. Sixteen currently have rows or listing results |
 | Source matching | Incoming rows are joined by matching external IDs and title names. ID conflicts stop automatic matching. Name-only matches are shown for review. |
 | Main admission | Requires mapped identity, a checked poster, an independently checked complete volume and checked ordered page URLs. A wide banner is optional. |
@@ -29,7 +30,8 @@ Checked on 25 December 2026. The local dashboard is running at [http://127.0.0.1
 | Cloudflare D1, R2 and API | No production writes, uploads or deployments are part of the current collector. |
 | ImgDB | No chapter upload or durable ImgDB readback has been completed by this collector. |
 | VM | The new Ubuntu VM is not used by this running collector. |
-| New records | Kept in process memory. Stopping the process loses newly collected session rows and Main additions. |
+| Live checkpoint | Latest exported rows and page URLs are in the `live-session-2026-12-25-final` release. It does not restore the worker queue into a new process. |
+| New records | Current live session state remains in process memory. Keep this process running while paused to resume it without losing that state. |
 
 The existing master snapshot contains 151,302 unique source matches. That count is not a count of Main-eligible titles. Main is much smaller because a title must pass the identity, artwork, volume and page checks.
 
