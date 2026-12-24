@@ -10,16 +10,17 @@ The repository is public, so its release assets are public too. The project tree
 |---|---|---|
 | [`catalogue-2026-12-24`](https://github.com/cyng121/anihosts-manga-selfhsoting/releases/tag/catalogue-2026-12-24) | Six checksummed workspace data archives and the full-snapshot restore helper. Local caches, credentials, logs and image files are excluded. | Download all release assets, then run `python restore_snapshot.py PATH_TO_FRESH_CHECKOUT` with Python 3.12+ and `zstandard` installed. |
 | [`csv-snapshot-2026-12-24`](https://github.com/cyng121/anihosts-manga-selfhsoting/releases/tag/csv-snapshot-2026-12-24) | All 56 CSV files from the D-drive project workspace, with a manifest mapping each unique asset name to its original relative path and SHA-256. Credential-like text is redacted in five public CSV copies; local originals are unchanged. | Download all release assets into one folder, then run `python catalog-pipeline/scripts/tools/restore_csv_snapshot.py PATH_TO_ASSET_FOLDER --destination PATH_TO_CHECKOUT`. The script validates every asset before writing and refuses to overwrite files. |
+| [`live-session-2026-12-25`](https://github.com/cyng121/anihosts-manga-selfhsoting/releases/tag/live-session-2026-12-25) | Point-in-time export of all-source titles, IDs, posters, banners, chapters and page URLs, plus Main CSV, collector status and checksums. | Download all assets to keep this checkpoint. It preserves exported rows and URLs; live worker queues do not automatically resume from it. |
 
-Snapshots are point-in-time exports. They do not include a live connection to the dashboard, Cloudflare, ImgDB, or source websites.
+Snapshots are point-in-time exports. They do not include a live connection to the dashboard, Cloudflare, ImgDB, or source websites. The live dashboard can continue to collect after a checkpoint, so later session rows need another export to be preserved.
 
 ## Current state
 
-Checked on 24 December 2026. The local dashboard is running at [http://127.0.0.1:8787](http://127.0.0.1:8787). This address is available on the computer running the dashboard.
+Checked on 25 December 2026. The local dashboard is running at [http://127.0.0.1:8787](http://127.0.0.1:8787). This address is available on the computer running the dashboard.
 
 | Area | Current state |
 |---|---|
-| Main preview | 42 titles, 172 volumes, 1,449 chapters and 31,770 page URLs |
+| Main preview | 47 titles, 198 volumes, 1,699 chapters and 38,475 page URLs |
 | Collectors running | Atsu, FanFox and MangaKatana |
 | Sources configured | 19. Sixteen currently have rows or listing results |
 | Source matching | Incoming rows are joined by matching external IDs and title names. ID conflicts stop automatic matching. Name-only matches are shown for review. |
