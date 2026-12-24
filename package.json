@@ -1,0 +1,16 @@
+{
+  "name": "anihosts-manga",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "check": "node --check src/index.js && node --test",
+    "test": "node --test",
+    "audit": "node src/index.js audit",
+    "compare": "node src/index.js compare",
+    "dashboard": "node src/index.js dashboard",
+    "plan": "node src/index.js plan"
+  }
+}
