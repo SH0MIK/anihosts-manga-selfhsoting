@@ -1,4 +1,4 @@
-# Cineverse Bot v2.1 (advanced + AI chat)
+# Cineverse Bot v2.2 (advanced command search + AI chat)
 
 A separate Cloudflare Worker that looks after your Cineverse site and talks to you on Telegram.
 It connects to the same Supabase project as your site. Your site code is not part of this repo.
@@ -10,6 +10,10 @@ cleanup jobs, webhook dedupe, retrying API clients, unit tests and CI.
 **v2.1 adds AI chat**: talk to the bot normally, like ChatGPT, in your private chat —
 or with `/chat` — with per-chat memory via Cloudflare Workers AI (no API key needed)
 or any OpenAI-compatible API.
+**v2.2 adds everything-search by command**: `/find` searches users, TMDB, comments,
+notifications and feedback in one go; `/movie`, `/show`, `/person`, `/episodes`,
+`/episode`, `/similar`, `/credits`, `/providers`, `/top`, `/popular`, `/upcoming`
+return full details with posters — no VM agent or extra setup needed.
 
 Everything from v1/v2 keeps working unchanged.
 
@@ -25,7 +29,7 @@ Everything from v1/v2 keeps working unchanged.
 | Scheduled posts | every 5 min tick | Announcements you scheduled with `/schedule +2h …` are published when due. |
 | Daily digest + cleanup | daily 04:15 UTC | One digest message (users, comments, pending feedback/review queue, health) and housekeeping: expired notifications, old audit/health rows, stale chat data are deleted. |
 | GitHub events | on push/PR/release/CI failure | Telegram ping for pushes, pull requests, releases and failed workflow runs. |
-| Admin | when you ask | 40 commands: stats, search, trending, mutes, bans, strikes, review queue, audit log and more (below). |
+| Search / details | when you ask | **53 commands.** `/find` (everything, one query), `/movie` `/show` `/person` with posters, episodes, credits, streaming providers, top/popular/upcoming lists, plus all admin commands. |
 
 Only admin chat ids can give admin commands. Everyone else is refused — except
 `/chat` in private chat when you set `AI_PUBLIC=true` (moderated + rate-limited, see below).
@@ -59,18 +63,6 @@ moderator first (profanity/scam is refused), capped at 20/hour per chat
 (`AI_RATE_PER_HOUR`), and AI replies are HTML-escaped so model output can't break
 or inject Telegram markup. Admins are exempt from the cap and moderation.
 
-## Optional: VM agent bot (AI chat that can operate your VM)
-
-The Worker bot above can never touch a VM — Cloudflare Workers have no shell
-or filesystem. If you want ChatGPT-style chat **with real VM powers**, there is
-a companion program in [`vm-agent/`](vm-agent/README.md): a Python agent that
-runs *on* your Ubuntu VM (separate BotFather bot), chats normally, and can
-inspect your project folder, check services, and — only after your
-`/confirm CODE` in Telegram — run commands, write files, restart allowlisted
-services, or `git pull`. Admin-chat-only, secret files blocked, destructive
-commands denied, everything audit-logged. See `vm-agent/README.md` for the
-honest security model and setup (~10 min, no pip installs).
-
 ## Upgrading from v1/v2 (about 5 minutes)
 
 Your existing data and commands keep working. The bot also runs fine *before* you
@@ -86,7 +78,7 @@ do the SQL steps — v2/v2.1-only features simply stay quiet until their tables 
    v2.1 also adds the `[ai]` Workers AI binding (already in `wrangler.toml`).
 4. **Re-run setup**: open `https://YOUR-WORKER.workers.dev/setup?key=YOUR_SETUP_KEY`
    once. This re-registers the webhook (now also accepting button taps) and the
-   command menu (now 40 commands, including `/chat` and `/reset`).
+   command menu (now 53 commands, including `/find` and the full-detail lookups).
 5. Optional: in GitHub → repo Settings → Webhooks, tick **Pull requests**,
    **Releases** and **Workflow runs** events to get those pings.
 
@@ -125,17 +117,18 @@ Create a new **private** repo, for example `cineverse-bot`, and upload everythin
 ### 7. Check the site side
 Upload the new site version (separate zip) so the bell and `/notifications` page exist. Send `/announce Hello | Testing the bell`. It should appear in the bell within a moment.
 
-## Commands (v2.1)
+## Commands (v2.2)
 
 Everything from v1/v2, plus the bold new ones:
 
-**AI chat** **`/chat message`** (or just type normally in private chat) **`/reset`** (forget this chat's AI memory)
+**AI chat** `/chat message` (or just type normally in private chat) `/reset` (forget this chat's AI memory)
+**Search everything** **`/find <anything>`** — users + TMDB titles + comments + bell + feedback in one answer
 **Everyday** `/status` `/stats` `/health` `/ping` `/uptime`
 **Announcements** `/announce` `/update` `/schedule +2h Title | Message | /link` `/scheduled` `/unschedule id`
 **Bell** `/notifications` `/delnotif id`
-**TMDB** `/releases` `/trending movie|tv|all` `/search Dune`
-**Comments** `/comments` `/delcomment id` `/queue` `/keep queue_id` `/dropq queue_id`
-**Users** `/user …` `/ban` `/unban` `/banned` `/mute user_id minutes` `/unmute` `/muted` `/warn` `/clearstrikes` `/strikes`
+**TMDB** `/releases` `/trending movie|tv|all` `/search Dune` **`/movie <id|title>`** **`/show <id|title>`** (full details + poster) **`/person <name>`** **`/episodes <tv id> <season>`** **`/episode <tv id> <s> <e>`** **`/similar movie|tv <id|title>`** **`/credits …`** **`/providers …`** (where to stream, IN) **`/top` `/popular` `/upcoming`**
+**Comments** `/comments` `/delcomment id` **`/searchcomments <words>`** `/queue` `/keep queue_id` `/dropq queue_id`
+**Users** `/user …` (now full profile: favourites/watchlist/history/feedback counts, mute/ban, latest comments) `/ban` `/unban` `/banned` `/mute user_id minutes` `/unmute` `/muted` `/warn` `/clearstrikes` `/strikes`
 **Feedback** `/feedback` `/approve` `/reject` — or just tap the buttons under each feedback message
 **Housekeeping** `/digest` `/cleanup` `/audit [n]` `/backup`
 `/help`
@@ -168,11 +161,13 @@ Everything from v1/v2, plus the bold new ones:
 | `AI_SYSTEM_PROMPT` | built-in persona | Extra owner instructions appended to the system prompt |
 | `AI_PUBLIC` | `false` | `true` lets non-admins use `/chat` in private chat (moderated, rate-limited) |
 | `AI_RATE_PER_HOUR` | `20` | Public `/chat` messages per hour per chat |
+| `TMDB_REGION` | `IN` | Country code for `/providers` streaming info |
 
 ## Files
 
 - `src/index.ts` — entry: Telegram webhook (commands, **button taps**, **normal-message AI chat**, with update dedupe), GitHub webhook, `/setup`, cron routing
-- `src/commands.ts` — all 40 Telegram commands
+- `src/commands.ts` — all 53 Telegram commands
+- `src/format.ts` — TMDB detail formatters (movie/show/person/episode/providers), unit-tested
 - `src/ai.ts` — AI provider layer (Workers AI + OpenAI-compatible), pure helpers (unit-tested)
 - `src/jobs/aiChat.ts` — per-chat memory, public-mode moderation + rate limits
 - `src/moderation.ts` — pure moderation brain (unit-tested)
@@ -181,8 +176,7 @@ Everything from v1/v2, plus the bold new ones:
 - `sql/001_*.sql` — v1 tables (notifications, strikes, bans) · `sql/002_advanced.sql` — v2 tables (mutes, review queue, scheduling, health history, dedupe) · `sql/003_ai_chat.sql` — v2.1 chat memory
 - `src/components/moderation/ModerationPanel.tsx` — optional moderator dashboard **for the site repo** (it needs the site's React/Supabase deps, so it is excluded from this Worker's typecheck; copy it into the site when you use it)
 - `supabase/001_cineverse_bot.sql` — the separate server-side moderation RPC schema for community chat (unchanged from v1)
-- `vm-agent/` — optional Python VM agent bot (AI chat + guarded VM tools, systemd unit, safety tests). See `vm-agent/README.md`.
-- `test/` — `node --test` unit tests (moderation, spam windows, utilities, AI chat with a fake model). Run `npm test` (needs Node ≥ 22).
+- `test/` — `node --test` unit tests (moderation, spam windows, utilities, AI chat with a fake model, detail formatters). Run `npm test` (needs Node ≥ 22).
 - `dist/worker.js` — ready bundle; regenerate with `npm run bundle`
 - `.github/workflows/ci.yml` — typecheck + tests + bundle on every push/PR
 
@@ -191,7 +185,7 @@ Everything from v1/v2, plus the bold new ones:
 ```bash
 npm ci
 npm run typecheck   # worker code only (ModerationPanel.tsx excluded, see above)
-npm test            # 24 unit tests, no network needed (AI tests use a fake model)
+npm test            # 32 unit tests, no network needed (AI tests use a fake model)
 npm run bundle      # -> dist/worker.js
 npm run dev         # wrangler dev (needs .dev.vars, see .dev.vars.example)
 ```
@@ -226,11 +220,13 @@ runner and inside the Worker.
 - Health checks run from Cloudflare, so they show if the services are up, not
   whether a visitor's ISP blocks Supabase. `/uptime` covers only the bot's
   own recent checks (needs sql/002).
-- v2.1 was tested with unit tests (fake model, fake DB), typecheck, a
-  bundled-worker smoke test and simulated data paths — not yet against your
-  live Cloudflare/Supabase/Telegram accounts. Run the upgrade steps and tell
-  me what you see (especially AI chat: if the `[ai]` binding is rejected by
-  your deploy, delete the `[ai]` section and use `AI_API_KEY` instead).
+- v2.2 was tested with unit tests (fake model, fake DB, TMDB fixtures),
+  typecheck, a bundled-worker smoke test and simulated data paths — not yet
+  against your live Cloudflare/Supabase/Telegram accounts. Run the upgrade
+  steps and tell me what you see (especially AI chat: if the `[ai]` binding
+  is rejected by your deploy, delete the `[ai]` section and use `AI_API_KEY`
+  instead). TMDB `/providers` depends on TMDB having IN-region data for a
+  title; titles with no provider data say so plainly.
 
 ## Rollback
 

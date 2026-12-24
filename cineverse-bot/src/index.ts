@@ -2,8 +2,8 @@ import type { Env } from './env.ts';
 import { list, missingRequired } from './env.ts';
 import { timingSafeEqual } from './util.ts';
 import { Db } from './supabase.ts';
-import { send, tg, notifyAdmins, esc, editMessage, answerCallback } from './telegram.ts';
-import { COMMANDS, handleCommand } from './commands.ts';
+import { send, sendPhotoOrText, tg, notifyAdmins, esc, editMessage, answerCallback } from './telegram.ts';
+import { COMMANDS, handleCommand, replyText } from './commands.ts';
 import { runHealth } from './jobs/health.ts';
 import { runReleases } from './jobs/releases.ts';
 import { runComments } from './jobs/comments.ts';
@@ -42,8 +42,8 @@ async function onTelegram(req: Request, env: Env): Promise<Response> {
       await answerCallback(env, cb.id, 'Not authorised.');
       return new Response('ok');
     }
-    const reply = await handleCommand(env, db, `telegram:${chatId}`, m[1], m[2]).catch(
-      (e) => `⚠️ Failed: ${esc((e as Error).message)}`);
+    const reply = replyText(await handleCommand(env, db, `telegram:${chatId}`, m[1], m[2]).catch(
+      (e) => `⚠️ Failed: ${esc((e as Error).message)}`));
     await answerCallback(env, cb.id, reply.replace(/<[^>]+>/g, '').slice(0, 180));
     if (cb.message?.message_id) {
       await editMessage(env, chatId, cb.message.message_id,
@@ -85,7 +85,9 @@ async function onTelegram(req: Request, env: Env): Promise<Response> {
   }
   try {
     const reply = await handleCommand(env, db, `telegram:${chatId}`, m[1].toLowerCase(), m[2].trim());
-    await send(env, chatId, reply);
+    if (typeof reply === 'string') await send(env, chatId, reply);
+    else if (reply.photo) await sendPhotoOrText(env, chatId, reply.photo, reply.text);
+    else await send(env, chatId, reply.text);
   } catch (e) {
     console.error(e);
     await send(env, chatId, `⚠️ Command failed: ${esc((e as Error).message)}`);

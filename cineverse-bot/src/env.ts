@@ -28,6 +28,7 @@ export interface Env {
   AI_SYSTEM_PROMPT?: string;       // override the assistant persona
   AI_PUBLIC?: string;              // "true" lets non-admins use /chat in private chat (rate-limited)
   AI_RATE_PER_HOUR?: string;       // public /chat messages per hour per chat, default 20
+  TMDB_REGION?: string;            // watch-provider region for /providers, default IN
 }
 
 export const num = (v: string | undefined, d: number) => {

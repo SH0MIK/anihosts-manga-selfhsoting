@@ -6,7 +6,12 @@ import { stars, deleteFeedbackImage, type FeedbackRow } from './jobs/feedback.ts
 import { runHealth, formatHealth, summariseUptime } from './jobs/health.ts';
 import { runReleases } from './jobs/releases.ts';
 import { runDigest, runCleanup } from './jobs/digest.ts';
-import { searchMedia, trending, itemTitle, itemYear } from './tmdb.ts';
+import {
+  searchMedia, trending, itemTitle, itemYear, tmdbList, posterUrl, titleDetails, titleCredits,
+  titleRecommendations, watchProviders, seasonDetails, episodeDetails, personSearch, personDetails,
+  topRated, popularList, upcomingList, resolveTitleId,
+} from './tmdb.ts';
+import { formatTitleDetail, formatCredits, formatProviders, formatSeason, formatEpisode, formatPerson, listLine, ratingText } from './format.ts';
 import { humanMins } from './moderation.ts';
 import { handleAiChat, clearChatHistory } from './jobs/aiChat.ts';
 
@@ -26,6 +31,19 @@ export const COMMANDS: [string, string][] = [
   ['releases', 'Check for new releases now'],
   ['trending', 'TMDB trending this week: /trending movie|tv|all'],
   ['search', 'Search TMDB: /search movie name'],
+  ['find', 'Search EVERYTHING (users, movies, comments, bell, feedback)'],
+  ['movie', 'Full movie details: /movie <tmdb id or title>'],
+  ['show', 'Full TV show details: /show <tmdb id or title>'],
+  ['person', 'Actor/director info + best works: /person name'],
+  ['episodes', 'Season episode list: /episodes <tv id> <season>'],
+  ['episode', 'One episode: /episode <tv id> <season> <episode>'],
+  ['similar', 'Recommendations: /similar movie|tv <id or title>'],
+  ['credits', 'Cast & directors: /credits movie|tv <id or title>'],
+  ['providers', 'Where to stream (IN): /providers movie|tv <id or title>'],
+  ['top', 'Top rated: /top movie|tv'],
+  ['popular', 'Popular now: /popular movie|tv'],
+  ['upcoming', 'Coming soon / on-air: /upcoming movie|tv'],
+  ['searchcomments', 'Search comment text: /searchcomments words'],
   ['comments', 'Latest comments with ids'],
   ['delcomment', 'Delete a comment by id'],
   ['queue', 'Comments held for human review (soft signals)'],
@@ -95,7 +113,21 @@ async function addStrike(db: Db, userId: string, reason: string): Promise<number
 
 const NEEDS_002 = 'This needs sql/002_advanced.sql — run it in Supabase SQL Editor, then redeploy.';
 
-export async function handleCommand(env: Env, db: Db, actor: string, cmd: string, args: string): Promise<string> {
+/** Parse "<movie|tv> <id-or-title>" for /similar, /credits, /providers. */
+function parseTyped(args: string): { type: 'movie' | 'tv'; rest: string } | null {
+  const m = args.trim().match(/^(movie|tv|show)\s+([\s\S]+)$/i);
+  if (!m) return null;
+  return { type: m[1].toLowerCase() === 'movie' ? 'movie' : 'tv', rest: m[2].trim() };
+}
+
+/** Sanitise text for a PostgREST ilike pattern (strip pattern/control chars). */
+const ilikeSafe = (s: string) => s.replace(/[%_*(),]/g, ' ').replace(/\s+/g, ' ').trim();
+
+/** A command reply is either plain (HTML) text or a photo with a caption. */
+export type CommandReply = string | { text: string; photo?: string | null };
+export const replyText = (r: CommandReply): string => (typeof r === 'string' ? r : r.text);
+
+export async function handleCommand(env: Env, db: Db, actor: string, cmd: string, args: string): Promise<CommandReply> {
   switch (cmd) {
     case 'start':
     case 'help':
@@ -228,11 +260,204 @@ export async function handleCommand(env: Env, db: Db, actor: string, cmd: string
 
     case 'search': {
       const q = args.trim();
-      if (!q) return 'Usage: <code>/search Dune</code>';
+      if (!q) return 'Usage: <code>/search Dune</code> — for full details use <code>/movie</code>, <code>/show</code>, or <code>/find</code> (searches everything).';
       const items = await searchMedia(env, q);
       if (!items.length) return `No TMDB results for “${esc(q)}”.`;
-      return `<b>Results for ${esc(q)}</b>\n` + items.map((m) =>
-        `• ${esc(itemTitle(m))} (${esc(itemYear(m) || '?')})${m.vote_average ? ` ★${m.vote_average.toFixed(1)}` : ''} [${m.media_type === 'tv' ? 'show' : 'movie'}] — ${esc(m.media_type === 'tv' ? `/tv/${m.id}` : `/movies/${m.id}`)}\n  ${esc((m.overview ?? '').slice(0, 110))}`).join('\n');
+      return `<b>Results for ${esc(q)}</b>\n` + items.map((m) => {
+        const type = m.media_type === 'tv' ? 'tv' : 'movie';
+        return `${listLine(m, undefined, type)} [${type === 'tv' ? 'show' : 'movie'}]\n  ${esc((m.overview ?? '').slice(0, 140))}`;
+      }).join('\n') + `\n\n<i>Full details: /movie &lt;id&gt; · /show &lt;id&gt; · /person &lt;actor&gt;</i>`;
+    }
+
+    case 'movie':
+    case 'show':
+    case 'info': {
+      const type: 'movie' | 'tv' = cmd === 'show' ? 'tv' : cmd === 'movie' ? 'movie' : 'movie';
+      const rest = cmd === 'info' && parseTyped(args) ? parseTyped(args)!.rest : args;
+      const effType = cmd === 'info' && parseTyped(args) ? parseTyped(args)!.type : type;
+      if (!rest.trim()) return `Usage: <code>/${cmd} ${effType === 'tv' ? 'show' : 'movie'} name</code> or <code>/${cmd} 693134</code> (TMDB id)`;
+      const id = await resolveTitleId(env, effType, rest);
+      if (!id) return `No ${effType} found for “${esc(rest)}”. Try /search ${esc(rest)} first.`;
+      const d = await titleDetails(env, effType, id);
+      return { text: formatTitleDetail(effType, d), photo: posterUrl(d?.poster_path, 'w500') || null };
+    }
+
+    case 'poster': {
+      const typed = parseTyped(args);
+      if (!typed) return 'Usage: <code>/poster movie|tv &lt;id or title&gt;</code>';
+      const id = await resolveTitleId(env, typed.type, typed.rest);
+      if (!id) return `Nothing found for “${esc(typed.rest)}”.`;
+      const d = await titleDetails(env, typed.type, id);
+      const photo = posterUrl(d?.poster_path, 'w780') || null;
+      return photo ? { text: formatTitleDetail(typed.type, d), photo } : `No poster on TMDB for “${esc(d?.title ?? d?.name ?? typed.rest)}”.`;
+    }
+
+    case 'person': {
+      const q = args.trim();
+      if (!q) return 'Usage: <code>/person Timothee Chalamet</code> or <code>/person 1190668</code> (TMDB person id)';
+      let person: any;
+      if (/^\d+$/.test(q)) {
+        person = await personDetails(env, Number(q));
+      } else {
+        const found = await personSearch(env, q);
+        if (!found.length) return `No person found for “${esc(q)}”.`;
+        person = await personDetails(env, found[0].id);
+      }
+      return { text: formatPerson(person), photo: posterUrl(person?.profile_path, 'w500') || null };
+    }
+
+    case 'episodes': {
+      const [tvRaw, seasonRaw] = args.trim().split(/\s+/);
+      const tvId = Number(tvRaw);
+      const season = Number(seasonRaw);
+      if (!Number.isInteger(tvId) || !Number.isInteger(season) || season < 0) {
+        return 'Usage: <code>/episodes &lt;tv id&gt; &lt;season number&gt;</code> — e.g. <code>/episodes 1399 1</code>';
+      }
+      const s = await seasonDetails(env, tvId, season);
+      return { text: formatSeason(s), photo: posterUrl(s?.poster_path, 'w500') || null };
+    }
+
+    case 'episode': {
+      const [tvRaw, seasonRaw, epRaw] = args.trim().split(/\s+/);
+      const tvId = Number(tvRaw);
+      const season = Number(seasonRaw);
+      const ep = Number(epRaw);
+      if (!Number.isInteger(tvId) || !Number.isInteger(season) || !Number.isInteger(ep) || ep < 1) {
+        return 'Usage: <code>/episode &lt;tv id&gt; &lt;season&gt; &lt;episode&gt;</code> — e.g. <code>/episode 1399 1 1</code>';
+      }
+      const e = await episodeDetails(env, tvId, season, ep);
+      return { text: formatEpisode(e), photo: posterUrl(e?.still_path, 'w500') || null };
+    }
+
+    case 'similar': {
+      const typed = parseTyped(args);
+      if (!typed) return 'Usage: <code>/similar movie|tv &lt;id or title&gt;</code>';
+      const id = await resolveTitleId(env, typed.type, typed.rest);
+      if (!id) return `Nothing found for “${esc(typed.rest)}”.`;
+      const items = await titleRecommendations(env, typed.type, id);
+      return items.length
+        ? `<b>Recommendations</b> (${esc(typed.type)} ${id})\n` + items.slice(0, 8).map((m, i) => listLine(m, i + 1, typed.type)).join('\n')
+        : 'TMDB has no recommendations for this title yet.';
+    }
+
+    case 'credits': {
+      const typed = parseTyped(args);
+      if (!typed) return 'Usage: <code>/credits movie|tv &lt;id or title&gt;</code>';
+      const id = await resolveTitleId(env, typed.type, typed.rest);
+      if (!id) return `Nothing found for “${esc(typed.rest)}”.`;
+      const credits = await titleCredits(env, typed.type, id);
+      return formatCredits(typed.type, id, credits);
+    }
+
+    case 'providers': {
+      const typed = parseTyped(args);
+      if (!typed) return 'Usage: <code>/providers movie|tv &lt;id or title&gt;</code>';
+      const id = await resolveTitleId(env, typed.type, typed.rest);
+      if (!id) return `Nothing found for “${esc(typed.rest)}”.`;
+      const region = (env.TMDB_REGION?.trim() || 'IN').toUpperCase();
+      const providers = await watchProviders(env, typed.type, id);
+      return formatProviders(region, providers);
+    }
+
+    case 'top':
+    case 'popular':
+    case 'upcoming': {
+      const kindArg = args.trim().toLowerCase();
+      const type: 'movie' | 'tv' = kindArg === 'tv' || kindArg === 'show' ? 'tv' : 'movie';
+      const items = cmd === 'top' ? await topRated(env, type)
+        : cmd === 'popular' ? await popularList(env, type)
+        : await upcomingList(env, type);
+      const label = cmd === 'top' ? 'Top rated' : cmd === 'popular' ? 'Popular' : type === 'movie' ? 'Upcoming movies' : 'On air now (TV)';
+      return `<b>${esc(label)} — ${type === 'tv' ? 'shows' : 'movies'}</b>\n` +
+        items.slice(0, 8).map((m, i) => listLine(m, i + 1, type)).join('\n');
+    }
+
+    case 'find': {
+      const q = args.trim();
+      if (!q) return 'Usage: <code>/find anything</code> — searches users, TMDB movies/shows, comments, notifications and feedback at once.';
+      const safe = ilikeSafe(q);
+      const enc = encodeURIComponent(safe);
+      const sections: string[] = [`<b>Everything for “${esc(q)}”</b>`];
+
+      // Lane 1: TMDB titles
+      try {
+        const items = await searchMedia(env, q);
+        if (items.length) {
+          sections.push(`\n🎬 <b>Movies / shows (TMDB)</b>\n` + items.slice(0, 3).map((m) =>
+            listLine(m, undefined, m.media_type === 'tv' ? 'tv' : 'movie')).join('\n') +
+            `\n<i>/movie or /show a TMDB id for full details</i>`);
+        }
+      } catch { /* TMDB lane is best-effort in /find */ }
+
+      // Lane 2: site users (username / name / email / id)
+      try {
+        const filter = UUID.test(q) ? `id=eq.${q}`
+          : q.includes('@') ? `email=ilike.${encodeURIComponent(q)}`
+          : `username=ilike.*${enc}*`;
+        const byUniqueness = await db.select<{ id: string; username: string; name: string }>(
+          'profiles', `${filter}&select=id,username,name&limit=3`);
+        const merged = new Map(byUniqueness.map((p) => [p.id, p]));
+        if (safe && !UUID.test(q) && !q.includes('@')) {
+          const byName = await db.select<{ id: string; username: string; name: string }>(
+            'profiles', `name=ilike.*${enc}*&select=id,username,name&limit=3`).catch(() => []);
+          for (const p of byName) merged.set(p.id, p);
+        }
+        const users = [...merged.values()].slice(0, 3);
+        if (users.length) {
+          sections.push(`\n👤 <b>Users</b> — /user for full profile\n` + users.map((p) =>
+            `• ${esc(p.name || p.username)} (<code>${esc(p.id)}</code>) @${esc(p.username ?? '')}`).join('\n'));
+        }
+      } catch { /* lane best-effort */ }
+
+      // Lane 3+4+5: comments, bell notifications, feedback (text search)
+      if (safe) {
+        try {
+          const rows = await db.select<{ id: number; user_name: string; content: string; created_at: string }>(
+            'media_reviews', `content=ilike.*${enc}*&select=id,user_name,content,created_at&order=id.desc&limit=5`);
+          if (rows.length) {
+            sections.push(`\n💬 <b>Comments</b>\n` + rows.map((r) =>
+              `#${r.id} ${esc(r.user_name)} (${ago(r.created_at)}): ${esc((r.content ?? '').slice(0, 90))}`).join('\n'));
+          }
+        } catch { /* lane best-effort */ }
+
+        try {
+          const rows = await db.select<{ id: number; kind: string; title: string }>(
+            'site_notifications',
+            `or=(title.ilike.*${enc}*,body.ilike.*${enc}*)&select=id,kind,title&order=id.desc&limit=5`);
+          if (rows.length) {
+            sections.push(`\n🔔 <b>Notifications</b>\n` + rows.map((r) =>
+              `#${r.id} [${esc(r.kind)}] ${esc(r.title)}`).join('\n'));
+          }
+        } catch { /* lane best-effort */ }
+
+        try {
+          const rows = await db.select<FeedbackRow>(
+            'site_feedback', `message=ilike.*${enc}*&select=id,user_name,rating,message,status,created_at&order=id.desc&limit=5`);
+          const full = rows.map((f) => ({ ...f, user_id: '', image_url: null }));
+          if (full.length) {
+            sections.push(`\n📝 <b>Feedback</b>\n` + full.map((f) =>
+              `#${f.id} ${stars(f.rating)} ${esc(f.user_name)} [${esc(f.status)}]: ${esc((f.message ?? '').slice(0, 90))}`).join('\n'));
+          }
+        } catch { /* lane best-effort */ }
+      }
+
+      return sections.length > 1
+        ? sections.join('\n')
+        : `Nothing found anywhere for “${esc(q)}”.\nTry <code>/search ${esc(q)}</code> (TMDB only) or check the spelling.`;
+    }
+
+    case 'searchcomments': {
+      const q = ilikeSafe(args.trim());
+      if (!q) return 'Usage: <code>/searchcomments words from a comment</code>';
+      const enc = encodeURIComponent(q);
+      const [rows, total] = await Promise.all([
+        db.select<{ id: number; user_name: string; content: string; created_at: string; media_type: string; media_id: number }>(
+          'media_reviews', `content=ilike.*${enc}*&select=id,user_name,content,created_at,media_type,media_id&order=id.desc&limit=10`),
+        db.count('media_reviews', `content=ilike.*${enc}*`).catch(() => null),
+      ]);
+      if (!rows.length) return `No comments containing “${esc(q)}”.`;
+      return `<b>Comments matching “${esc(q)}”</b>${total !== null ? ` (${total} total)` : ''}\n` +
+        rows.map((r) => `#${r.id} ${esc(r.user_name)} (${ago(r.created_at)})${r.media_type ? ` on ${esc(r.media_type)} ${esc(r.media_id)}` : ''}: ${esc((r.content ?? '').slice(0, 120))}`).join('\n');
     }
 
     case 'comments': {
@@ -296,12 +521,35 @@ export async function handleCommand(env: Env, db: Db, actor: string, cmd: string
       if (!ps.length) return 'No user found.';
       const out: string[] = [];
       for (const p of ps) {
-        const [reviews, strikes, ban] = await Promise.all([
+        const safeCount = (t: string) => db.count(t, `user_id=eq.${p.id}`).catch(() => null);
+        const [reviews, strikes, ban, favs, wl, hist, feedbacks, recent, mute] = await Promise.all([
           db.count('media_reviews', `user_id=eq.${p.id}`),
-          db.select<{ strikes: number }>('user_strikes', `user_id=eq.${p.id}&select=strikes`),
-          db.select('banned_users', `user_id=eq.${p.id}&select=user_id`),
+          db.select<{ strikes: number; last_reason: string | null }>('user_strikes', `user_id=eq.${p.id}&select=strikes,last_reason`),
+          db.select<{ reason: string | null; banned_at: string }>('banned_users', `user_id=eq.${p.id}&select=reason,banned_at`),
+          safeCount('favorites'),
+          safeCount('watchlist'),
+          safeCount('watch_history'),
+          safeCount('site_feedback'),
+          db.select<{ id: number; content: string; created_at: string; media_type: string; media_id: number }>(
+            'media_reviews', `user_id=eq.${p.id}&select=id,content,created_at,media_type,media_id&order=id.desc&limit=3`).catch(() => []),
+          db.select<{ muted_until: string }>('bot_mutes',
+            `user_id=eq.${p.id}&select=muted_until&muted_until=gt.${encodeURIComponent(new Date().toISOString())}`).catch(() => []),
         ]);
-        out.push(`<b>${esc(p.name || p.username)}</b> (${esc(p.username)})\n${esc(p.email)}\nid: <code>${p.id}</code>\nJoined ${ago(p.created_at)}\nComments: ${reviews}, strikes: ${strikes[0]?.strikes ?? 0}${ban.length ? ', 🚫 BANNED' : ''}`);
+        const lines = [
+          `<b>${esc(p.name || p.username)}</b> (${esc(p.username)})`,
+          `${esc(p.email)}`,
+          `id: <code>${p.id}</code>`,
+          `Joined ${ago(p.created_at)}`,
+          `💬 Comments: ${reviews} · ❤️ Favorites: ${favs ?? '—'} · 🔖 Watchlist: ${wl ?? '—'} · 🕘 History rows: ${hist ?? '—'} · 📝 Feedback: ${feedbacks ?? '—'}`,
+          `Strikes: ${strikes[0]?.strikes ?? 0}${strikes[0]?.last_reason ? ` (last: ${esc(strikes[0].last_reason)})` : ''}`,
+        ];
+        if (ban.length) lines.push(`🚫 <b>BANNED</b>${ban[0].reason ? ` — ${esc(ban[0].reason)}` : ''} (${ago(ban[0].banned_at)})`);
+        if (mute.length) lines.push(`🔇 <b>Muted</b> until ${esc(String(mute[0].muted_until).slice(0, 16).replace('T', ' '))} UTC`);
+        if (recent.length) {
+          lines.push(`\n<b>Latest comments</b>\n` + recent.map((r) =>
+            `#${r.id} (${ago(r.created_at)})${r.media_type ? ` on ${esc(r.media_type)} ${esc(r.media_id)}` : ''}: ${esc((r.content ?? '').slice(0, 90))}`).join('\n'));
+        }
+        out.push(lines.join('\n'));
       }
       return out.join('\n\n');
     }
