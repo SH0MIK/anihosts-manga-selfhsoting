@@ -15,3 +15,11 @@ GITHUB_WEBHOOK_SECRET=
 # DIGEST_ENABLED=true
 # ALLOWED_DOMAINS=example.com
 # BANNED_WORDS=someword,otherword
+# --- v2.1 AI chat: Workers AI binding needs no key (see wrangler.toml).
+# For an OpenAI-compatible API instead, uncomment:
+# AI_PROVIDER=openai
+# AI_API_KEY=
+# AI_MODEL=gpt-4o-mini
+# AI_BASE_URL=https://api.openai.com/v1
+# AI_PUBLIC=false
+# AI_RATE_PER_HOUR=20

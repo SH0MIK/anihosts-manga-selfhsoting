@@ -59,6 +59,10 @@ export async function runCleanup(db: Db): Promise<string> {
   await step('old audit rows', 'bot_audit_log', `created_at=lt.${sinceIso(90 * DAY)}`);
   await step('old health history', 'bot_health_history', `created_at=lt.${sinceIso(30 * DAY)}`);
   await step('old processed updates', 'bot_processed_updates', `processed_at=lt.${sinceIso(7 * DAY)}`);
+  await step('old AI rate counters', 'bot_state',
+    `key=like.${encodeURIComponent('ai_rate:*')}&updated_at=lt.${sinceIso(7 * DAY)}`);
+  await step('stale chat fallbacks', 'bot_state',
+    `key=like.${encodeURIComponent('chat:*')}&updated_at=lt.${sinceIso(30 * DAY)}`);
   return parts.length ? `🧹 Cleaned up — ${parts.join(', ')}.` : '🧹 Nothing to clean up.';
 }
 

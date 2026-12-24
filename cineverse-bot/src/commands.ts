@@ -8,6 +8,7 @@ import { runReleases } from './jobs/releases.ts';
 import { runDigest, runCleanup } from './jobs/digest.ts';
 import { searchMedia, trending, itemTitle, itemYear } from './tmdb.ts';
 import { humanMins } from './moderation.ts';
+import { handleAiChat, clearChatHistory } from './jobs/aiChat.ts';
 
 export const COMMANDS: [string, string][] = [
   ['status', 'Site health and quick numbers'],
@@ -47,6 +48,8 @@ export const COMMANDS: [string, string][] = [
   ['cleanup', 'Delete expired notifications and old logs'],
   ['audit', 'Recent bot audit-log entries: /audit [n]'],
   ['backup', 'Counts export (CSV-style) for a quick snapshot'],
+  ['chat', 'Chat with the AI assistant: /chat hello! (or just type normally)'],
+  ['reset', 'Forget the AI conversation for this chat'],
   ['help', 'Show this list'],
 ];
 
@@ -435,6 +438,19 @@ export async function handleCommand(env: Env, db: Db, actor: string, cmd: string
       }));
       await db.audit(actor, 'backup', {});
       return `<b>Snapshot ${new Date().toISOString().slice(0, 10)}</b>\n<pre>${esc(counts.join('\n'))}</pre>\nFor a full backup use Supabase Dashboard → Database → Backups.`;
+    }
+
+    case 'chat': {
+      if (!args.trim()) return 'Usage: <code>/chat your message</code> — or simply send a normal message and I\'ll reply as AI. /reset forgets the conversation.';
+      const chatId = actor.replace(/^telegram:/, '');
+      return await handleAiChat(env, db, chatId, args, true);
+    }
+
+    case 'reset': {
+      const chatId = actor.replace(/^telegram:/, '');
+      await clearChatHistory(db, chatId);
+      await db.audit(actor, 'ai_reset', {});
+      return '🧹 AI conversation memory cleared for this chat. Fresh start!';
     }
 
     default:

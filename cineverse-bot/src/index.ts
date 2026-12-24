@@ -9,6 +9,8 @@ import { runReleases } from './jobs/releases.ts';
 import { runComments } from './jobs/comments.ts';
 import { runFeedback } from './jobs/feedback.ts';
 import { runDigest, runCleanup, runDueScheduled, digestEnabled } from './jobs/digest.ts';
+import { handleAiChat } from './jobs/aiChat.ts';
+import { aiEnabled } from './ai.ts';
 
 const makeDb = (env: Env) => new Db(env.SUPABASE_URL.replace(/\/+$/, ''), env.SUPABASE_SERVICE_ROLE_KEY);
 
@@ -55,13 +57,32 @@ async function onTelegram(req: Request, env: Env): Promise<Response> {
 
   const chatId = String(msg.chat.id);
   if (!isAdminChat(env, chatId, msg.chat.type)) {
+    // v2.1: non-admins may use /chat in private chat when AI_PUBLIC=true
+    // (handleAiChat enforces that flag, moderation and rate limits).
+    // Plain messages and group chats are never answered publicly.
+    const chatMatch = String(msg.text).match(/^\/chat(?:@\w+)?\s*([\s\S]*)$/);
+    if (chatMatch && msg.chat.type === 'private') {
+      const reply = await handleAiChat(env, db, chatId, chatMatch[1], false).catch(
+        (e) => `⚠️ AI chat failed: ${esc((e as Error).message)}`);
+      await send(env, chatId, reply);
+      return new Response('ok');
+    }
     // Lets you find your own chat id the first time you message the bot.
     await send(env, chatId, `Not authorised.\nYour chat id is <code>${esc(chatId)}</code>.\nPut it in ADMIN_CHAT_IDS to use this bot.`);
     return new Response('ok');
   }
 
   const m = msg.text.match(/^\/([a-zA-Z_]+)(?:@\w+)?\s*([\s\S]*)$/);
-  if (!m) return new Response('ok');
+  if (!m) {
+    // v2.1: a normal message in private admin chat is an AI conversation.
+    // (/chat works too, and /reset forgets the conversation.)
+    if (aiEnabled(env) && msg.chat.type === 'private') {
+      const reply = await handleAiChat(env, db, chatId, msg.text, true).catch(
+        (e) => `⚠️ AI chat failed: ${esc((e as Error).message)}`);
+      await send(env, chatId, reply);
+    }
+    return new Response('ok');
+  }
   try {
     const reply = await handleCommand(env, db, `telegram:${chatId}`, m[1].toLowerCase(), m[2].trim());
     await send(env, chatId, reply);

@@ -11,6 +11,13 @@ crons = ["*/5 * * * *", "0 */6 * * *", "15 4 * * *"]
 [observability]
 enabled = true
 
+# v2.1: Workers AI binding powers /chat and normal-message AI replies.
+# No API key needed (uses your Cloudflare account's Workers AI quota).
+# If your plan/deploy rejects this section, delete these two lines and
+# set AI_API_KEY + AI_PROVIDER=openai secrets instead (see README).
+[ai]
+binding = "AI"
+
 [vars]
 SUPABASE_URL = "https://hreiomdmiqqazuxlvyep.supabase.co"
 SITE_URL = "https://cineverse.hiotaku.in"

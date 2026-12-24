@@ -19,6 +19,15 @@ export interface Env {
   AUTO_MUTE_AT_STRIKES?: string;   // auto-mute at this many strikes, default 5 (0 = off)
   HEALTH_FAIL_THRESHOLD?: string;  // consecutive 5-min failures before alerting, default 2
   DIGEST_ENABLED?: string;         // daily digest on/off, default true ("false"/"0" = off)
+  // --- v2.1 AI chat (all optional) ---
+  AI?: { run(model: string, inputs: Record<string, unknown>): Promise<unknown> }; // Workers AI binding
+  AI_PROVIDER?: string;            // "workers" | "openai" | "off" (auto-detected when unset)
+  AI_MODEL?: string;               // Workers AI model id or OpenAI(-compatible) model name
+  AI_API_KEY?: string;             // for OpenAI-compatible APIs (OpenAI, OpenRouter, Groq, Gemini-compatible…)
+  AI_BASE_URL?: string;            // default https://api.openai.com/v1
+  AI_SYSTEM_PROMPT?: string;       // override the assistant persona
+  AI_PUBLIC?: string;              // "true" lets non-admins use /chat in private chat (rate-limited)
+  AI_RATE_PER_HOUR?: string;       // public /chat messages per hour per chat, default 20
 }
 
 export const num = (v: string | undefined, d: number) => {
