@@ -1,94 +1,165 @@
-# Anihosts Manga — Unified Workspace (`D:\Anihosts-Manga`)
+# Anihosts Manga
 
-## D drive workspace · 2026-12-24
+This repository is the code and operating guide for the Anihosts manga catalogue project. It contains application scripts and documentation. It does not contain the live collection database or chapter image files.
 
-Open [Anihosts-D.code-workspace](Anihosts-D.code-workspace) to work with both local projects. [Start-Dashboard.cmd](Start-Dashboard.cmd) starts the [dashboard](http://127.0.0.1:8787/). See [D drive layout and checks](docs/D_DRIVE.md). Use the D drive copy for all active work.
+## Current state
 
+Checked on 24 December 2026. The local dashboard is running at [http://127.0.0.1:8787](http://127.0.0.1:8787). This address is available on the computer running the dashboard.
 
-## Main Catalogue policy · 2026-12-23
+| Area | Current state |
+|---|---|
+| Main preview | 41 titles, 171 volumes, 1,437 chapters and 31,553 page URLs |
+| Collectors running | Atsu, FanFox and MangaKatana |
+| Sources configured | 19. Sixteen currently have rows or listing results |
+| Source matching | Incoming rows are joined by matching external IDs and title names. ID conflicts stop automatic matching. Name-only matches are shown for review. |
+| Main admission | Requires mapped identity, a checked poster, an independently checked complete volume and checked ordered page URLs. A wide banner is optional. |
+| Image storage readback | Pending. The Main preview still contains source URLs and has not passed a durable-storage readback. |
+| Cloudflare D1, R2 and API | No production writes, uploads or deployments are part of the current collector. |
+| ImgDB | No chapter upload or durable ImgDB readback has been completed by this collector. |
+| VM | The new Ubuntu VM is not used by this running collector. |
+| New records | Kept in process memory. Stopping the process loses newly collected session rows and Main additions. |
 
-Only [Main Catalogue](http://127.0.0.1:8787/) and `catalog-pipeline/output/verified_integration/` are publication surfaces. The [staging library](http://127.0.0.1:8787/#staging), `catalog_master.db`, provider tabs, legacy CSVs and `anihosts_integration/` contain **unverified source data**. Historical READY labels and counts below describe staging only. Never upload those legacy exports as verified records.
+The existing master snapshot contains 151,302 unique source matches. That count is not a count of Main-eligible titles. Main is much smaller because a title must pass the identity, artwork, volume and page checks.
 
-The main list and item endpoints read `main_verified.db`. Use `/api/staging/list` and `/api/staging/item/{id}` for acquisition. Provider imports never promote records. See [verification procedure](docs/MAIN_CATALOGUE.md).
+Counts can change while collection runs. Read the dashboard for current values.
 
-**Last Updated:** `2026-12-22` · **Zero-Deletion Layout** (all legacy archives, D1 schemas, and VM3 handoff notes preserved intact).
+## How the system fits together
 
-> **Important:** The original **19 Dec 2026 VM 3 handoff README** (Boxd VMs, Cloudflare account/D1 IDs, ImgDB, active *Toki Doki* chapter) is preserved byte-for-byte at [`docs/HANDOFF_VM3_2026-12-19.md`](docs/HANDOFF_VM3_2026-12-19.md).
-
----
-
-## 1. Workspace Structure at a Glance (~7.2 GB total)
-
-| Path | Size | Purpose | Status |
-|---|---:|---|---|
-| [`catalog-pipeline/`](catalog-pipeline/) | `5.61 GB` | **Primary 9-source Python unified catalog** (`151,302` titles, `1.82M` chapters, `1.83M` page URLs), live dashboard (`:8787`), Worker proxy `v5.1`, all 9 clean source DBs, and API integration bundle | **ACTIVE** |
-| [`anihosts-manga-export/`](anihosts-manga-export/) | `<1 MB` | Production Cloudflare D1 (`anihosts-manga`) schema DDL, integrity checks (`verify.sql`), and CSV exporter (`429` live titles, `1,872` chapters) | **REFERENCE (Read-Only)** |
-| [`Anihosts-Data/`](Anihosts-Data/) | `1.27 GB` | Dec 19 raw CSV archive (32 source files, `combined.jsonl` `562,624` rows, `catalog.jsonl`, `manifest.json`, `lookup.cjs`) used by `src/` | **ARCHIVE (Do Not Edit)** |
-| `src/`, `test/`, `package.json` | `<1 MB` | Offline Node.js archive inspector & preview server (`http://127.0.0.1:3781/`) | **INTACT (`npm.cmd run check`)** |
-| [`docs/`](docs/) | `<1 MB` | Centralized docs: full folder map, dataset comparison, and archived VM 3 handoff | **ACTIVE** |
-| `Anihosts-CSV.zip.chatgptdownload` | `322 MB` | Original CSV archive download | **BACKUP (Untouched)** |
-| [`OPERATIONS.md`](OPERATIONS.md) | `<1 MB` | Node.js offline archive operator guide | **INTACT** |
-| [`AGENTS.md`](AGENTS.md) | `<1 MB` | Instructions & safety boundaries for AI agents opening this folder | **ACTIVE** |
-
-See full tree & safety rules in [`docs/FOLDER_STRUCTURE.md`](docs/FOLDER_STRUCTURE.md) and exact dataset comparison in [`docs/DATA_COMPARISON.md`](docs/DATA_COMPARISON.md).
-
----
-
-## 2. Current Verified Master Catalog (`catalog-pipeline/output/`)
-
-**Built:** `2026-12-22T19:22:28` · **Build Time:** `79.8s` · **Zero-Mixing Audit:** `0` duplicate image hashes, `0` bad URLs
-
-| Metric | Verified Count |
-|---|---:|
-| **Unique Manga (9 Sources)** | **`151,302`** |
-| **Primary Posters** | **`151,079`** (`99.85%`) · `84,737` have extra fallback posters |
-| **Strict Real Wide Banners** | **`14,090`** (`AniWorks: 10,505`, `Kitsu: 1,307`, `AniList: 1,028`, `MangaDot: 875`, `Atsu: 375`) · `8,551` have extra fallback banners |
-| **Verified Chapters** | **`1,819,344`** |
-| **Chapters w/ Image URLs** | **`54,881`** |
-| **Verified Chapter Image URLs** | **`1,827,055`** |
-| **Franchise Families / Volumes** | **`14,167`** / **`109,629`** |
-| **`GOLD_READY` (Total / `mal_id` official / + real vols)** | **`1,034`** / **`955`** / **`714`** |
-| **`SILVER_COMPLETE`** | **`36,141`** |
-| **`PUBLISH_READY` (All / Official)** | **`37,175`** / **`35,653`** |
-| **`PARTIAL_GAPS` / `METADATA_ONLY`** | **`27,939`** / **`86,188`** |
-| **Quarantined Colliding `mangadex_id` Groups** | **`6,464`** (`8,531` mismatched manga / `241,755` ch / `112,745` imgs blocked) |
-
-**Per-source linked titles:** `aniworks: 85,676` · `comick: 82,358` · `kitsu: 63,293` · `mangadot: 49,538` · `kuroiru: 24,272` · `atsu: 13,497` · `mangabaka: 11,989` · `animeplanet: 10,780` · `webtoons: 2,329`.
-
----
-
-## 3. Quick Commands (PowerShell)
-
-### A. Unified 9-Source Python Pipeline (`catalog-pipeline/`)
-```powershell
-Set-Location 'D:\Anihosts-Manga\catalog-pipeline'
-
-.\run.ps1                  # Interactive menu (1-8)
-.\run.ps1 dashboard        # Live web control room -> http://127.0.0.1:8787
-.\run.ps1 stats            # Exact summary + strict MAL/Banner/Volumes funnel
-.\run.ps1 check            # PRAGMA quick_check on all 10 SQLite databases
-.\run.ps1 rebuild          # Rebuild output/catalog_master.db + 5 CSVs
-.\run.ps1 export           # Refresh output/anihosts_integration/ bundle
-.\run.ps1 backfill-images  # Priority MangaDex GOLD image backfill (<=250 ch cap)
-.\run.ps1 sync             # Continuous 9-DB auto-sync daemon (every 5 min)
+```mermaid
+flowchart LR
+  S[19 configured sources] --> C[Collectors and saved snapshots]
+  C --> R[In-memory source records]
+  R --> M[ID-based matching and conflict checks]
+  M --> T[Dark live tracker and CSV exports]
+  T --> V[Poster, volume and page verification]
+  V --> P[Session Main preview]
+  P -. future storage job .-> I[ImgDB chapter files]
+  I -. verified storage references .-> D[D1 metadata and ordered chapters]
+  D -. existing reader/API integration needs a separate test .-> A[Reader API]
+  G[This GitHub repository] --> C
+  G --> T
 ```
 
-### B. Legacy Node.js Archive Inspector (Root)
+The dotted storage steps are planned. They are not implemented in the live collector. A proxy can fetch or route an image, but it does not save a permanent copy.
+
+### Source groups
+
+| Group | Sources | What happens |
+|---|---|---|
+| Live collectors | Atsu, FanFox, MangaKatana | Read listings and details while the run is active. New rows go through source matching. |
+| Saved catalogue records | Kuroiru, Comick, Kitsu, MangaBaka, MangaDot, AniWorks, Anime-Planet, Webtoons, MangaDex, LunarX, MangaFire, BaeToon, Tapas | Existing local snapshots are loaded into the matching pool. Some contain metadata only, some contain chapter or page URLs. |
+| Public listing checks | Chikari, LinkManga, MangaGo | Check available listing pages. A current run may return no new rows or an access error. It will not bypass an access denial. |
+
+In the current snapshot, Webtoons has no eligible linked rows, Chikari found no new listing links, and LinkManga returned HTTP 403. MangaGo returned 23 listing titles. A listing title is not a complete chapter source.
+
+### Matching and fallbacks
+
+- MAL, AniList, Kitsu and MangaDex IDs are used as join evidence when present.
+- A shared ID must also agree with title names. Mismatched IDs block automatic joins.
+- A title-name match on its own is a review hint. It does not create an automatic ID mapping.
+- Poster and banner fallback URLs keep their source provenance. URLs are candidates until image bytes and dimensions pass the verifier.
+- Chapter releases stay attached to their source, series ID, volume, chapter number, language, page count and page order. A reader can select a different source release. Pages from different releases are never merged.
+- A missing banner is allowed under the current Main rule. A poster can try another linked URL when the first fails.
+- Ranking uses popular, trending and highly rated signals where available. The exclusion list keeps One Piece, Dragon Ball, Detective Conan and JoJo titles out of Main.
+
+## Run the local dashboard
+
+On the Windows workspace with Python dependencies and the local catalogue files already present:
+
 ```powershell
 Set-Location 'D:\Anihosts-Manga'
-
-npm.cmd run check          # Verify Node.js code + tests
-npm.cmd start              # Check legacy Anihosts-Data manifest
-npm.cmd run dashboard      # Offline preview -> http://127.0.0.1:3781/
+.\Start-Dashboard.cmd
 ```
 
----
+Open [http://127.0.0.1:8787](http://127.0.0.1:8787). The dashboard serves a live view and starts the configured collection/verifier workers. The collector expects the workspace's existing read-only databases and source files at the paths in `catalog-pipeline/config.py`.
 
-## 4. Integration Rules (Zero Broken Images)
+For the separate offline archive preview:
 
-- **API Handoff Bundle:** [`catalog-pipeline/output/anihosts_integration/`](catalog-pipeline/output/anihosts_integration/) (start with `AGENT_PROMPT.txt`, `AI_AGENT_INTEGRATION_GUIDE.md`, `manifest.json`, `openapi.yaml`, `anihosts_schema.sql`).
-- **Image Proxy (`worker_v5.js` v5.1):** Load `*.mangadex.network` and `*.pstatic.net` (Webtoons) image URLs via the deployed Cloudflare Worker (`/img?url=...`) so `Referer`, `CORP: cross-origin`, `Edge Cache`, and `Singleflight` headers apply.
-- **Atsu CDN (`cdn.atsu.moe`):** Blocks Cloudflare Worker egress IPs (`403`); mirror Atsu posters/banners once to local/R2 for production (`dashboard.py`'s local `/img` proxy works directly).
-- **Banner Fallback Rule:** Use `primary_banner` when `has_real_wide_banner = 1` (`14,090` titles); otherwise render `poster_as_banner_fallback` as a styled/blurred backdrop.
-- **Production Safety:** Never overwrite the live production D1 (`anihosts-manga`) or existing R2 keys without backing up first and testing in an isolated DB.
+```powershell
+npm.cmd run check
+npm.cmd start
+```
+
+That small Node.js tool is separate from the manga collection dashboard.
+
+## Script guide
+
+### Live dashboard and collector
+
+| File | Role |
+|---|---|
+| `catalog-pipeline/scripts/dashboard/dashboard.py` | Starts the local web app, serves the dashboard and API routes, and attaches the live collector. |
+| `catalog-pipeline/scripts/dashboard/mega_collector.py` | Loads source snapshots, coordinates the three live collectors, keeps session rows in RAM, and streams CSV exports. |
+| `catalog-pipeline/scripts/dashboard/source_pool.py` | Indexes titles by shared IDs, finds compatible source records, gathers artwork fallback URLs and reports conflicts. |
+| `catalog-pipeline/scripts/dashboard/tracker_state.py` | Builds cards, detail responses, completion checks and saved-source views for the dashboard. |
+| `catalog-pipeline/scripts/dashboard/tracker_export.py` | Writes source-scoped CSV fields and keeps each chapter page list tied to its release. |
+| `catalog-pipeline/scripts/dashboard/mega_panel.html` | Dark dashboard UI, title inspector, linked-source selector and JSON/CSV views. |
+| `catalog-pipeline/scripts/dashboard/atsu_main.py` | Checks Atsu identity against local mappings, verifies complete volume boundaries and image pages, then adds qualifying records to the session Main preview. |
+| `catalog-pipeline/scripts/dashboard/atsu_priority.py` | Atsu discovery and popular/trending/rating priorities. |
+| `catalog-pipeline/scripts/dashboard/session_main.py` | Session-only Main preview and the saved MangaDex-volume verification path. |
+| `catalog-pipeline/scripts/dashboard/dashboard_handoff.py` | One-time process handoff used to preserve in-memory rows during the dashboard update. It is not a standalone collector launcher. |
+
+### Provider and verification support
+
+| File or folder | Role |
+|---|---|
+| `catalog-pipeline/scripts/tools/fanfox_mangakatana.py` | Shared HTTP and parsing routines for Atsu, FanFox and MangaKatana source collection. |
+| `catalog-pipeline/scripts/tools/trio_metadata.py` | Source adapters, title normalization, URL checks and record construction. |
+| `catalog-pipeline/scripts/tools/reading_priority.py` | Popularity priority and excluded-title rules. |
+| `catalog-pipeline/scripts/tools/complete_volumes.py`, `volume_index.py`, `partial_sources.py` | Volume boundary evidence and independent index lookups. |
+| `catalog-pipeline/scripts/tools/main_quality.py`, `fill_main.py`, `partial_verified.py` | Image checks, source evidence and cached page verification used by the Main preview. |
+| `catalog-pipeline/scripts/proxy/worker_v5.js` | Worker image-proxy implementation for supported MangaDex and Webtoons image hosts. Proxy responses are not durable storage. |
+| `catalog-pipeline/scripts/live/check_images.mjs` | Checks image format, dimensions, clarity, duplicates and page sequence. Uses the Worker route for supported proxy hosts. |
+| `catalog-pipeline/scripts/dashboard/test_*.py` and `catalog-pipeline/scripts/tools/test_*.py` | Existing Python tests for matching, priority, volume checks, exports and verification. |
+| Root `src/` and `test/` | Separate offline archive reader and Node.js tests. |
+
+Other provider import, audit and rebuild scripts remain under `catalog-pipeline/scripts/`. Start with the dashboard guide and the relevant script before running a one-off import. Source snapshots and production API files use different schemas.
+
+### Standalone prototypes for review
+
+The `prototypes/` folder contains copies of three standalone scripts that were reviewed during this project. They are not imported by the live dashboard.
+
+| File | Purpose and current boundary |
+|---|---|
+| `prototypes/fanfox_mangakatana.py` | Standalone Atsu, FanFox and MangaKatana collector. It writes its own output files. Chapter URLs from providers may expire. |
+| `prototypes/atsu-console-live.js` | Browser-console Atsu collector that exports titles, chapters and page URLs. |
+| `prototypes/manga_pipeline.py` | Experimental ImgDB uploader and D1 writer. Its example schema and account-routing design have not been reconciled with the production API. It is included for review only. Do not use it with production credentials. |
+
+## Storage and API plan
+
+### What is in place
+
+- Existing R2 files and current reader/API are part of the older production setup.
+- The local Worker has an image route for supported source hosts. It forwards requests and can add browser image headers.
+- The tracker has verified source-page URLs and a session Main preview.
+
+### What still needs to be built
+
+1. Confirm the ImgDB partner upload, maximum object size, rate limits, permanent URL format and readback endpoint from its current account documentation.
+2. Define a staging record with the original title IDs, source and edition, poster/banner references, volume, chapter number, language, release ID, expected page count and ordered stored-page references.
+3. Upload one permitted sample chapter through the supported ImgDB route. Verify every returned object URL with a fresh readback and checksum. A failed or missing page keeps that chapter out of the ready set.
+4. Map the tested staging format to the existing API's actual schema. The present API expects its own chapter page format and existing R2 references. Do not pass ImgDB links into a field that expects an R2 key.
+5. Run an isolated D1 comparison and idempotency test. Only add fields that are missing and verified. Keep existing title IDs, artwork values, chapter order and R2 keys intact.
+6. Connect a separate promotion job after storage and API integration tests pass. Write receipts and a retry log so interrupted uploads can resume without duplicate pages.
+
+The claimed 15 TB ImgDB capacity has not been verified in this workspace. Measure actual image sizes and confirm the account quota before using it for a 30,000-title estimate. The new VM is not needed for this local collection run. Assign it a role only after the storage workflow and needed resources are settled.
+
+## Repository and data boundary
+
+This is a **public** GitHub repository. It stores code and documentation only. Do not commit API keys, credentials, browser profiles, raw source databases, generated CSVs, chapter URLs, chapter images, local verification caches or account-specific Cloudflare identifiers. The repository's `.gitignore` excludes the large local data and output paths.
+
+The local workspace still contains existing databases and archives. The current run stores newly collected rows and Main additions in process memory. Stopping the collector drops those session changes. This is not yet the permanent, laptop-free storage system.
+
+Production D1, R2, Worker configuration, uploads and deployments are outside this repository update. Keep the two Cloudflare accounts' credentials out of source files and docs.
+
+## Next milestones
+
+1. Keep the three live collectors running and let matching/verification continue.
+2. Review source-ID conflicts and unverified name-only matches in the dashboard.
+3. Complete one fully checked volume, then run the ImgDB upload and readback pilot.
+4. Document and test the D1 mapping against the existing API with an isolated database.
+5. Move the approved long-running service to a selected host after storage is proven. The VM remains unused for this phase.
+6. Add only verified, deduplicated popular/trending titles toward the 30,000-title target.
+
+More on responsibilities and rollout is in [docs/SELF_HOSTING_PLAN.md](docs/SELF_HOSTING_PLAN.md). The workspace file map is in [docs/FOLDER_STRUCTURE.md](docs/FOLDER_STRUCTURE.md).
 

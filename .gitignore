@@ -16,6 +16,9 @@ dist/
 # Local tools, private operations notes and generated catalogue data
 /.local-git-tools/
 /catalog-pipeline/output/
+/duo_output/
+/prototypes/output/
+/prototypes/**/output/
 /catalog-pipeline/logs/
 /catalog-pipeline/scripts/live/urls.json
 /anihosts-manga-export/
@@ -42,3 +45,4 @@ __pycache__/
 *.bak
 *.tar*
 .wrangler/
+

@@ -1,0 +1,696 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Anihosts · Collection tracker</title>
+<link rel="icon" href="data:,">
+<style>
+:root{color-scheme:dark;--bg:#090c11;--panel:#10151d;--raised:#161d28;--edge:#26303f;--muted:#96a5bc;--text:#e8eef7;--mint:#55e0ba;--blue:#79b3ff;--amber:#f4bb69;--purple:#bc9afb;--red:#ff8996;--mono:Consolas,'SFMono-Regular',monospace}
+*{box-sizing:border-box;scrollbar-width:thin;scrollbar-color:#405066 transparent}
+body{margin:0;background:var(--bg);color:var(--text);font:13px/1.45 "Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+button,input,select,a{font:inherit;color:inherit}
+button,select,a{cursor:pointer}
+button,select,input,.button{padding:8px 12px;background:var(--raised);border:1px solid #303b4b;border-radius:7px;outline:none}
+button:focus-visible,input:focus,select:focus-visible,a:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+button:hover:not(:disabled),a.button:hover,select:hover{border-color:#5a6c84;background:#1c2634}
+button:disabled{cursor:default;opacity:.45}
+a{text-decoration:none}
+svg{width:16px;height:16px;flex:none;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px}
+.flex,button,.button{display:flex;align-items:center;gap:9px}
+.spread{justify-content:space-between}
+.wrap{flex-wrap:wrap}
+.muted,small{color:var(--muted)}
+small{font-size:12px}
+.mono{font-family:var(--mono);font-size:12px}
+.brand{font-size:15px;letter-spacing:1.1px;font-weight:780}
+.brand svg{width:31px;height:31px;color:var(--mint);padding:4px;border-radius:8px;background:#16352f}
+header{height:60px;background:#0e1219;border-bottom:1px solid var(--edge);position:sticky;top:0;z-index:12}
+header>div,main{width:min(100%,1850px);margin:auto;padding:0 clamp(15px,2.35vw,42px)}
+header>div{height:100%}
+.sep{height:20px;width:1px;background:#303b49;margin:0 8px}
+header a{color:#cfd9e8}
+header a:hover{color:var(--mint)}
+.live{display:inline-flex;align-items:center;gap:7px;font-weight:600;font-size:12px;color:var(--mint);background:#112c27;padding:4px 10px;border:1px solid #244a40;border-radius:20px}
+.live:before,.badge:before{content:"";display:inline-block;width:6px;height:6px;background:currentColor;border-radius:50%}
+.live:before{box-shadow:0 0 0 3px #45d59b18}
+.idle{color:var(--amber);background:#33291d;border-color:#523c21}
+main{padding-bottom:32px}
+.top{padding:23px 0 19px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(23px,2vw,30px);font-weight:660;letter-spacing:-.75px;line-height:1.25}
+h2{font-size:16px;font-weight:620;letter-spacing:-.25px}
+h3{font-size:14px;font-weight:600}
+.top p{color:var(--muted);margin-top:6px}
+.top button{font-weight:600;min-height:38px}
+button.primary{background:var(--mint);border-color:var(--mint);color:#092a22}
+button.primary:hover:not(:disabled){background:#7ee9ce;border-color:#7ee9ce}
+.sources{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:17px}
+.panel,.src{background:var(--panel);border:1px solid var(--edge);border-radius:12px;min-width:0}
+.src{display:block;width:100%;text-align:left;padding:15px 17px;--tone:var(--mint)}
+.src[data-s=fanfox]{--tone:var(--amber)}
+.src[data-s=mangakatana]{--tone:var(--purple)}
+.src[aria-pressed=true]{border-color:var(--tone);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tone) 18%,transparent)}
+.srcMark{width:29px;height:29px;border-radius:8px;display:grid;place-items:center;font-size:14px;color:var(--tone);background:color-mix(in srgb,var(--tone) 13%,transparent);font-weight:750}
+.src strong{font-size:15px;font-weight:620}
+.src .phase{color:var(--tone);font-size:12px;font-weight:600}
+.src .metrics{margin:13px 0 12px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px}
+.metrics b{display:block;font-size:clamp(17px,1.45vw,23px);font-weight:620;line-height:1.25;letter-spacing:-.4px}
+.metrics small,.caps{font-size:10.5px;letter-spacing:.7px;font-weight:600;text-transform:uppercase}
+.src .now{color:#c0cede;min-height:18px;display:flex;align-items:center;gap:8px;font-size:12px}
+.ell{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;min-width:0}
+.src .now .ell{flex:1}
+.src .now .mono{color:var(--tone);flex-shrink:0}
+.track{height:4px;background:#293443;overflow:hidden;border-radius:10px;margin-top:8px}
+.track i{display:block;height:100%;border-radius:10px;background:var(--tone,var(--mint));transition:width .3s}
+.work{display:grid;grid-template-columns:minmax(0,1fr) clamp(350px,30vw,490px);gap:15px;align-items:start}
+.tablepanel{overflow:hidden}
+.toolbar{padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.tabs,.switch{display:flex;gap:3px}
+.tabs{flex-wrap:wrap}
+.tabs button,.switch button,.plain{padding:6px 10px;background:transparent;border:0;color:#a5b2c6;font-weight:540}
+.tabs button.on,.switch button.on{background:#223244;color:#f1f7ff}
+.tabs button.on{color:var(--mint);background:#16322e}
+.switch{border:1px solid var(--edge);border-radius:7px;padding:2px}
+.switch button{padding:5px 9px}
+.filter{padding:0 16px 14px;gap:8px}
+.filter select{min-width:0;max-width:24%;background:#0c1119;padding:8px 7px}
+.search{position:relative;flex:1;min-width:145px}
+.search svg{position:absolute;left:11px;top:10px;color:var(--muted)}
+.search input{width:100%;background:#0c1119;padding-left:34px}
+input::placeholder{color:#8b9ab2}
+.board{overflow:auto;border-block:1px solid var(--edge);height:clamp(445px,54vh,830px)}
+table{border-collapse:separate;border-spacing:0;width:100%;font-size:12px;text-align:left;white-space:nowrap}
+th{position:sticky;top:0;background:#141b25;z-index:2;font-size:10.5px;font-weight:600;letter-spacing:.55px;text-transform:uppercase;color:#a6b2c4}
+td,th{padding:11px 12px;border-bottom:1px solid #222c39}
+th:first-child,td:first-child{padding-left:17px}
+td{color:#d7e1f0}
+tbody tr{cursor:pointer}
+tbody tr:hover,.tile:hover{background:#182230}
+tr.sel td,.tile.sel{background:#102a2a}
+tr.sel td:first-child{box-shadow:inset 3px 0 var(--mint)}
+td.num,th.num{text-align:right}
+td.num{font-family:var(--mono);font-size:12px}
+.cover{position:relative;overflow:hidden;display:grid;place-items:center;background:linear-gradient(130deg,#253349,#14212d);border-radius:5px;color:#8999b4;font-size:13px;font-weight:650;flex:none}
+.cover img{width:100%;height:100%;object-fit:cover;position:absolute;inset:0}
+td .cover{width:33px;height:46px}
+.titleCell{max-width:clamp(160px,16vw,360px);min-width:120px}
+.titleCell b,.tile b{font-size:13px;font-weight:600}
+.titleCell small{display:block;margin-top:3px;color:#92a4bd;font-size:11.5px}
+.badge{font-size:11px;font-weight:600;color:#afbed4;display:inline-flex;gap:6px;align-items:center;background:#222d3e;padding:4px 8px;border-radius:6px;white-space:nowrap}
+.Collecting{background:#113b38;color:#64e4c0}.Complete{background:#193924;color:#8fe39e}
+.Queued{background:#192d49;color:#8bbcff}.Review{background:#302844;color:#c6a5ff}
+.Incomplete{background:#392822;color:#ffae84}
+.barcell{min-width:85px}.barcell .track{margin-top:5px;height:3px}
+.foot{padding:11px 15px;color:var(--muted);font-size:12px}
+.foot button{padding:5px 8px}
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(152px,1fr));gap:12px;padding:14px}
+.tile{display:block;padding:0;background:#121a24;text-align:left;overflow:hidden}
+.tile.sel{border-color:var(--mint)}
+.tile .cover{aspect-ratio:0.74;border-radius:0;width:100%}
+.tile .badge{position:absolute;bottom:8px;left:8px}
+.tile .info{padding:10px;font-size:11px}
+.tile .info small{font-size:11px;display:block;margin-top:5px}
+aside{overflow:hidden}
+.asidehead{padding:15px 17px;border-bottom:1px solid var(--edge)}
+.asidehead button{font-size:11px;padding:5px 8px;color:#c2cfdd}
+.summary{padding:16px;align-items:flex-start;gap:14px}
+.summary .cover{width:69px;height:97px;border-radius:6px}
+.summary .name{font-size:16px;line-height:1.35;font-weight:620;letter-spacing:-.2px;margin:6px 0}
+.summary .muted{font-size:12px}
+.inside{padding:0 16px 15px}
+.checks{padding:5px 0 8px}
+.check{display:grid;grid-template-columns:16px minmax(110px,auto) 1fr;gap:8px;align-items:center;min-height:32px;font-size:12px}
+.check small{font-size:11px;text-align:right}
+.check svg{color:var(--amber)}
+.check.pass svg{color:var(--mint)}
+.check:not(:last-child){border-bottom:1px solid #202836}
+.checksTitle{border-top:1px solid var(--edge);padding-top:12px}
+.inline{color:var(--mint);font-size:12px}
+details{border-top:1px solid var(--edge);padding:10px 0}
+summary{cursor:pointer;color:#c4d0e1;font-size:12px;font-weight:600}
+.ledger{overflow:auto;max-height:235px;margin-top:10px;border:1px solid var(--edge);border-radius:7px}
+.ledger td,.ledger th{padding:8px;font-size:11px}
+.ledger tr{cursor:default}
+.ledger .good{color:var(--mint)}
+.ledger .pending{color:var(--amber)}
+.ledger .issue{color:var(--red)}
+.ledgerTools{display:flex;gap:6px;margin-top:10px}
+.ledgerTools input{width:100px;flex:1;min-width:0}
+.ledgerTools select,.ledgerTools input{padding:6px;font-size:12px}
+.kv{font-size:12px;color:#dbe6fa;padding:6px 0;gap:10px;display:flex;justify-content:space-between;overflow-wrap:anywhere}
+.kv span:first-child{color:var(--muted);flex:none}
+.kv span:last-child{text-align:right}
+#others{padding:14px 17px;margin-top:16px}
+#others summary{font-size:13px}
+#others .ledger{max-height:430px}
+#exports{background:#10151d;color:var(--text);width:min(500px,95vw);border:1px solid #3c4f66;border-radius:14px;padding:22px}
+#exports::backdrop{background:#04070cc9}
+#exports select{width:100%;margin:15px 0}
+#exports a{justify-content:space-between;padding:11px 12px;margin:6px 0}
+#exports p{margin-top:12px;font-size:12px}
+#alerts{margin-bottom:12px;color:var(--amber)}
+#alerts:empty{display:none}
+.empty{text-align:center;color:#a1adc2;padding:40px 12px}
+#note{margin:14px 0;font-size:12px}
+#note a{color:var(--mint)}
+.invert{color:var(--mint)}
+@media(min-width:1550px){.titleCell{max-width:23vw}.barcell{min-width:120px}}
+@media(max-width:1130px){.work{grid-template-columns:1fr}.board{height:500px}.titleCell{max-width:34vw}.ledger{max-height:340px}}
+@media(max-width:760px){.sources{grid-template-columns:1fr;gap:9px}.src{padding:11px 12px}.src .metrics{margin:6px 0}.top{padding:15px 0}.top p,header .sub,.sep{display:none}.filter{flex-wrap:wrap}.search{flex-basis:100%}.filter select{flex:1;max-width:40%}.toolbar{padding:10px}.tabs button{padding:6px}.foot{flex-wrap:wrap}.brand{font-size:13px}.gallery{grid-template-columns:repeat(2,minmax(0,1fr))}.top button{min-height:34px}.titleCell{max-width:48vw}.src .now{font-size:11px}header{height:53px}.ledger td,.ledger th{padding:7px}.check{grid-template-columns:15px 116px 1fr}}
+
+#inspect{width:min(960px,96vw);max-height:92dvh;overflow:hidden;padding:0;border-radius:14px;background:var(--panel);border:1px solid #38485a;color:var(--text);box-shadow:0 18px 100px #0008}
+#inspect[open]{display:flex;flex-direction:column}
+#inspect::backdrop{background:#03060bc9}
+body:has(dialog[open]){overflow:hidden}
+.modalhead{background:#141d29;border-bottom:1px solid var(--edge);padding:16px 22px}
+#mini .cover{width:48px;height:68px}
+#provider{color:var(--mint);font:12px var(--mono)}
+#recordName{font-size:20px;line-height:1.35;white-space:normal;max-height:2.7em;overflow-wrap:anywhere}#descriptor{white-space:normal;max-height:4.35em;overflow:auto}
+#modalBody{overflow:auto;overscroll-behavior:contain;padding:16px 22px 22px}
+#inspect h3{margin:16px 0 9px}
+#art,#chapterURL,#pageURLs,#raw{border-radius:8px;border:1px solid var(--edge);background:#0b1017;margin:12px 0}
+#chapterURL:empty,#pageURLs:empty{display:none}
+.urlRow{display:grid;grid-template-columns:80px minmax(0,1fr) 52px;align-items:center;gap:12px;padding:10px 12px}
+.urlRow+.urlRow{border-top:1px solid var(--edge)}
+.urlRow a,#raw{font:12px/1.6 var(--mono);overflow-wrap:anywhere;color:#a4caff;white-space:pre-wrap}
+.urlRow a:hover{color:var(--mint);text-decoration:underline}
+.urlRow button{padding:4px 9px;font-size:12px}
+#mapping{display:flex;flex-wrap:wrap;gap:6px}
+.idchip{font:12px var(--mono);background:#1a2534;border-radius:5px;padding:6px 9px;overflow-wrap:anywhere}
+.idchip small{margin-right:7px}
+.pick{display:grid;grid-template-columns:minmax(100px,1fr) minmax(0,3fr) auto auto;gap:6px}
+.pick>*{min-width:0}
+#raw{max-height:50vh;overflow:auto;padding:14px;color:#a3dfcf}
+#jsonView p{margin-top:14px}
+#extras{width:168px;max-width:100%;font-size:12px;padding:6px}
+#combined{border-color:#305a52;background:#16322e;color:var(--mint)}
+#files{display:grid;grid-template-columns:1fr 1fr;gap:0 6px;font-size:12px}
+#files a{min-width:0;overflow-wrap:anywhere}
+#exports details{margin-top:15px}
+#inspectOpen{width:100%;justify-content:center;color:var(--mint);margin-bottom:14px}
+#detail .summary .cover,#chapterTable tr[data-cid]{cursor:pointer}
+#others{scroll-margin-top:78px}
+#tabs{align-items:center}
+#pageURLs .foot{border-top:1px solid var(--edge)}
+@media(max-width:640px){#modalBody,.modalhead{padding:12px}.urlRow{grid-template-columns:1fr auto;gap:4px}.urlRow a{grid-column:1/-1;grid-row:2}.urlRow button{grid-row:1;grid-column:2}.pick{grid-template-columns:1fr auto auto}.pick input{grid-column:1/-1}#extras{max-width:100%}#recordName{font-size:17px}#files{grid-template-columns:1fr}}
+.mainbar{padding:13px 16px;margin:0 0 15px;background:linear-gradient(110deg,#102322,var(--panel) 55%);border-color:#29423e}
+#viewMain{font-weight:650;color:var(--mint);background:#15342e;border-color:#295749}
+#viewMain[aria-pressed=true]{border-color:var(--mint)}
+#mainCount{background:#0b1b1b;padding:1px 7px;border-radius:5px}
+#mainStats{gap:18px;color:var(--muted);font-size:12px}
+#mainStats strong{font-size:15px;color:var(--text);margin-right:4px}
+.mainprogress,.mainbar details{font-size:12px;color:#adbdcc;margin-top:10px}
+.mainbar details{padding-bottom:0}.mainbar p{margin-top:8px}
+.check.deferred svg{color:#95a4bd}.check.deferred small{color:#b3bed1}.proofNote{color:#98c6ff;font-size:12px;margin-top:9px;overflow-wrap:anywhere}
+#mainJob{color:#95e6d2}#atsuJob{color:#a3caff}
+.Verified{background:#143934;color:var(--mint)}
+@media(max-width:760px){#mainStats{order:3;width:100%;gap:10px}.mainbar{padding:12px 10px}}
+#joinSummary{margin:12px 0;color:#a9bed6;font-size:12px;line-height:1.7}
+#alternates{margin:8px 0}
+#alternates summary{color:var(--mint);font-size:13px;cursor:pointer;padding:7px 0}
+#editionPicker{display:block;width:100%;margin:6px 0 10px}
+#editionPicker[hidden],#alternates[hidden]{display:none}
+#mapping .added{border:1px solid #286757;background:#122e2b}
+</style>
+</head>
+<body>
+<header><div class="flex spread"><div class="flex"><span class="brand flex"><svg viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7Zm-10 10 10 5 10-5M2 17l10 5 10-5"/></svg>ANIHOSTS</span><span class="sep"></span><span class="sub muted">Database tracker</span></div>
+<div class="flex"><span id="sync" class="sub muted mono"></span><span class="sep"></span><a href="#others" class="flex" id="showSources">Source status <i data-icon="arrow"></i></a></div></div></header>
+<main>
+<div class="top flex spread wrap"><div><div class="flex"><h1>Collection tracker</h1><span class="live" id="phase">Connecting</span></div>
+<p id="totals">Loading the current source records…</p></div>
+<div class="flex"><button id="control" disabled>Start collection</button><button id="download" class="primary"><i data-icon="download"></i>Export CSV</button></div></div>
+<div id="alerts" role="status"></div>
+<div id="sources" class="sources"></div>
+<section class="panel mainbar" aria-label="Main Catalogue">
+ <div class="flex spread wrap"><button id="viewMain" aria-pressed="false"><span aria-hidden="true">★</span> Main Catalogue <b id="mainCount">–</b></button>
+ <div id="mainStats" class="flex wrap"></div>
+ <a class="button" id="mainCSV" href="/api/mega/export/combined.csv?source=main">Main CSV <i data-icon="download"></i></a></div>
+ <div class="flex spread wrap mainprogress"><span id="mainJob" role="status">Waiting for checks</span><small>Session only · Storage pending</small></div>
+ <div id="atsuJob" class="mainprogress"></div>
+ <details><summary>Volume checks &amp; holds</summary><p id="mainHolds"></p><p id="rankStats"></p><p id="atsuHolds"></p><p>Only complete, indexed volumes with matched IDs, verified posters and checked pages enter this list. Missing banners are optional. Each title can have more volumes pending. Checks expire after 24 hours.</p></details>
+</section>
+<div class="work">
+<section class="panel tablepanel" id="queue">
+<div class="toolbar"><div class="flex"><h2>Titles</h2><small id="n"></small></div><div id="tabs" class="tabs"></div><select id="extras" aria-label="Browse by source"></select><div id="switch" class="switch"><button id="list" class="on" title="Table view" aria-label="Table view"><i data-icon="list"></i></button><button id="grid" aria-label="Poster gallery" title="Poster gallery"><i data-icon="grid"></i></button></div></div>
+<div class="filter flex"><label class="search"><i data-icon="search"></i><input type="search" id="q" placeholder="Search titles, MAL or source IDs" aria-label="Search titles or IDs"></label>
+<select id="stage" aria-label="Filter by stage"><option value="">All stages</option></select>
+<select id="genre" aria-label="Filter by genre"><option value="">All genres</option></select>
+<select id="sort" aria-label="Sort"><option value="activity">Live first</option><option value="title">Title A–Z</option><option value="chapters">Fewest chapters</option><option value="pages">Most pages</option></select></div>
+<div id="board" class="board"></div>
+<div class="foot flex spread"><span id="range"></span><div class="flex"><button id="prev" aria-label="Previous page"><i data-icon="prev"></i></button><span id="pageno"></span><button id="next" aria-label="Next page"><i data-icon="next"></i></button></div></div>
+</section>
+<aside class="panel" id="inspector"><div class="asidehead flex spread"><h2>Title details</h2><button id="follow">Pin title</button></div><div id="detail"><div class="empty">Select a title to inspect its checks.</div></div></aside>
+</div>
+<details id="others" class="panel"><summary>All sources &amp; collection issues</summary><div id="more"></div></details>
+<div id="note" class="muted">Live matching checks every source with data. Main shows verified volumes. Page counts include temporary links. Records stay in memory until the server stops. <a href="#" id="openExport">Export before closing.</a></div>
+</main>
+<dialog id="exports"><div class="flex spread"><h2>Export records</h2><button id="close" aria-label="Close export"><i data-icon="close"></i></button></div><a id="combined" class="button" href="/api/mega/export/combined.csv?source=all">Combined CSV · All sources <i data-icon="download"></i></a>
+<p class="muted">Matches use IDs. Unmapped titles and conflicting editions stay separate. Temporary links can expire.</p>
+<p>Individual source</p><select id="exportSource" aria-label="Export source"></select><div id="sourceFile"><a class="button" id="sourceCSV"></a></div><p id="exportNotice" class="muted"></p><details><summary>Separate CSVs by field</summary><div id="files"></div><p class="muted">These files keep each provider record. Pause the collector for consistent counts across files.</p></details></dialog>
+<dialog id="inspect" aria-labelledby="recordName">
+ <div class="flex spread modalhead"><div class="flex" style="min-width:0"><div id="mini"></div>
+ <div style="min-width:0"><small id="provider"></small><h2 id="recordName" class="ell">Title details</h2><div class="muted ell" id="descriptor"></div></div></div>
+ <button id="dismiss" aria-label="Close title details" autofocus><i data-icon="close"></i></button></div>
+ <div id="modalBody">
+ <div class="flex spread wrap"><div class="tabs" id="views"><button class="on" data-view="links">Artwork &amp; pages</button><button data-view="json">JSON response</button></div><small id="releaseCount"></small></div>
+ <div id="links">
+ <div id="joinSummary"></div><div id="art"></div>
+ <details id="alternates" hidden><summary></summary><div id="otherArt"></div></details><p id="editionInfo" class="muted" hidden></p>
+ <h3>Mapping IDs</h3><div id="mapping"></div>
+ </div>
+ <div id="chapterPicker">
+ <h3>Chapter images</h3><select id="editionPicker" aria-label="Chapter source and edition" hidden></select>
+ <div class="pick"><input type="search" id="findRelease" aria-label="Search chapter" placeholder="Find chapter…"><select id="release" aria-label="Choose chapter"></select>
+ <button id="backRelease" aria-label="Previous chapter"><i data-icon="prev"></i></button><button id="nextRelease" aria-label="Next chapter"><i data-icon="next"></i></button></div>
+ </div>
+ <div id="pagesView"><div id="fallbackNote" class="proofNote" role="status"></div><div id="chapterURL"></div><div class="flex spread wrap"><small id="pageInfo"></small><span class="inline" id="copyState" role="status"></span></div><div id="pageURLs"></div></div>
+ <div id="jsonView" hidden><p class="muted">Title response and selected chapter response</p><pre id="raw"></pre></div>
+ </div>
+</dialog>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),fmt=v=>Number(v||0).toLocaleString('en-US');
+const icons={defer:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM8 12h8',
+ arrow:'M6 18 18 6M7 6h11v11',list:'M4 5h16M4 12h16M4 19h16',grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+ prev:'m15 6-6 6 6 6',next:'m9 6 6 6-6 6',pause:'M6 5h4v14H6zM14 5h4v14h-4z',play:'M6 4v16l14-8Z',
+ search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0ZM15 15l6 6',download:'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4',
+ close:'m6 6 12 12M18 6 6 18',pass:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM8 12l3 3 5-6',hold:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM12 7v6M12 16v.3'};
+function icon(name){return '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons[name]+'"/></svg>'}
+document.querySelectorAll('[data-icon]').forEach(x=>x.outerHTML=icon(x.dataset.icon));
+const names={atsu:'Atsu',fanfox:'FanFox',mangakatana:'MangaKatana'};
+const sources=Object.keys(names), stages=['Collecting','Queued','Incomplete','Review','Complete','Saved'];
+const esc=x=>String(x??'').replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[c]));
+const key=r=>r.source+'/'+r.id;
+const label=s=>names[s]||({main:'Main Catalogue',kuroiru:'Kuroiru',comick:'Comick',kitsu:'Kitsu',mangabaka:'MangaBaka',mangadot:'MangaDot',aniworks:'AniWorks',animeplanet:'Anime-Planet',webtoons:'Webtoons',mangadex:'MangaDex',lunarx:'LunarX',mangafire:'MangaFire',baetoon:'BaeToon',tapas:'Tapas'})[s]||s;
+const stateName=s=>s==='Review'?'Needs review':s;
+const badge=s=>'<span class="badge '+s+'">'+stateName(s)+'</span>';
+const bar=(v,n)=>'<div class="track"><i style="width:'+Math.min(100,n?100*v/n:0)+'%"></i></div>';
+let source=location.hash==='#main'?'main':'all', selected=null, follow=true, page=1, grid=true, data,record,version=0,delay,fetchId=0,activeKey='',lastList='',lastRecords=[],lastDetail='',chapterPage=1;
+let missingFilter='',searchChapter='';
+function cover(r){
+ let url='';
+ try{
+  const u=new URL(r.poster);
+  if(u.protocol==='https:'&&!u.username&&!u.password)url='/img?url='+encodeURIComponent(r.poster);
+ }catch{}
+ const initial=esc((r.title||'?').split(/\s+/).slice(0,2).map(s=>s[0]).join('').toUpperCase());
+ return '<div class="cover">'+initial+(url?'<img loading="lazy" decoding="async" alt="" data-retries="'+esc(JSON.stringify(r.posterFallbacks||[]))+'" src="'+esc(url)+'">':'')+'</div>';
+}
+document.addEventListener('error',e=>{const img=e.target;if(img.tagName!=='IMG')return;
+ const urls=JSON.parse(img.dataset.retries||'[]');
+ if(!urls.length){img.remove();return}
+ const next=urls.shift();img.dataset.retries=JSON.stringify(urls);img.src='/img?url='+encodeURIComponent(next)},true);
+function showMain(d){
+ const m=d.main;if(!m)return;
+ $('viewMain').setAttribute('aria-pressed',source==='main');
+ $('mainCount').textContent=fmt(m.titles);
+ $('mainStats').innerHTML=[['volumes',m.volumes],['chapters',m.chapters],['pages',m.pages]].map(([n,v])=>'<span><strong>'+fmt(v)+'</strong> '+n+'</span>').join('');
+ $('mainJob').textContent=['MangaDex',d.phase==='Paused'?'Paused':m.phase,m.active,m.planned?fmt(m.attempted)+' / '+fmt(m.planned)+' volume checks':''].filter(Boolean).join(' · ');
+ const a=m.atsu||{};
+ $('atsuJob').textContent=['Atsu · '+(d.phase==='Paused'?'Paused':a.phase==='Checking Atsu'?'Verifying':a.phase||'Waiting'),a.active,fmt(a.titles)+' titles in Main',fmt(a.volumes)+' volumes',fmt(a.verifiedPages)+' pages checked'].filter(Boolean).join(' · ');
+ const ranks=d.sources.find(s=>s.name==='atsu');
+ $('rankStats').textContent='Atsu priority · '+fmt(ranks.popular)+' popular · '+fmt(ranks.trending)+' trending · '+fmt(ranks.topRated)+' top rated · '+fmt(ranks.ranked)+' unique';
+ $('atsuHolds').textContent=['Atsu',fmt(a.scanned)+' live titles',fmt(a.candidates)+' with poster, IDs and indexed pages',fmt(a.queued)+' queued',...Object.entries(a.held||{}).map(([k,v])=>k+' '+fmt(v))].join(' · ');
+ $('mainHolds').textContent=fmt(m.bannerPending)+' Main titles awaiting optional banners · MangaDex · '+[fmt(m.probes)+' image verification jobs',...Object.entries(m.held).map(([k,v])=>k+' '+fmt(v))].join(' · ');
+ $('sort').options[0].textContent=source==='main'?'Priority first':'Live first';
+ $('stage').hidden=source==='main';
+}
+function showSources(d){
+ showMain(d);
+ const live=d.sources.slice(0,3);
+ const sum=k=>live.reduce((n,r)=>n+(r[k]||0),0);
+ const complete=sources.reduce((n,s)=>n+(d.grouped[s].Complete||0),0);
+ $('totals').textContent=fmt(sum('live'))+' live records  ·  '+d.sources.filter(s=>s.titles).length+' of '+d.sources.length+' sources with data  ·  '+fmt(sum('chapters'))+' chapters  ·  '+fmt(sum('pages'))+' page URLs  ·  '+fmt(complete)+' storage verified';
+ $('phase').textContent=d.phase;$('phase').classList.toggle('idle',d.phase!=='Running');
+ $('sync').textContent='Updated '+new Date().toLocaleTimeString();
+ const op={Idle:'Start',Running:'Pause',Paused:'Resume'}[d.phase];
+ $('control').disabled=!op;$('control').innerHTML=op?icon(op==='Pause'?'pause':'play')+op+' all':'Pass ended';
+ $('sources').innerHTML=live.map((r,i)=>{
+   const c=d.current[r.name],card=d.active[r.name],st=d.grouped[r.name],active=d.phase==='Paused'?'Paused':r.page_hold?'Page hold':r.state;
+   return '<button class="src" data-s="'+r.name+'" aria-pressed="'+(source===r.name)+'"><div class="flex spread"><div class="flex"><span class="srcMark">'+['A','F','K'][i]+'</span><strong>'+label(r.name)+'</strong></div><span class="phase">'+esc(active)+'</span></div>'+
+   '<div class="metrics">'+[['Scanned',r.live],['Chapters',r.chapters],['Page URLs',r.pages]].map(([l,v])=>'<div><b>'+fmt(v)+'</b><small>'+l+'</small></div>').join('')+'</div>'+
+   '<div class="now"><span class="ell" title="'+esc(c?.title)+'">'+esc(c?.title||r.page_hold||(r.live?'Waiting for the next title':'No active title'))+'</span><span class="mono">'+(c?'Ch. '+esc(c.chapter??'—'):fmt(st.Queued)+' queued')+'</span></div>'+
+   bar(card?.covered,card?.chapters)+'<div class="flex spread" style="margin-top:6px"><small>'+(card?fmt(card.covered)+' / '+fmt(card.chapters)+' with URLs':fmt(st.Saved)+' saved only')+'</small><small>'+fmt(st.Queued)+' queued</small></div></button>'
+ }).join('');
+ $('tabs').innerHTML=['all',...sources].map(s=>'<button data-s="'+s+'" class="'+(source===s?'on':'')+'">'+(s==='all'?'Live':label(s))+'</button>').join('');
+ for(const s of stages){
+  let o=Array.from($('stage').options).find(o=>o.value===s);
+  if(!o){o=new Option('',s);$('stage').add(o)}
+  o.textContent=stateName(s)+' ('+fmt(d.counts[s])+')';
+ }
+ if($('genre').dataset.options!==d.genres.join('|')){
+  const prev=$('genre').value;$('genre').replaceChildren(new Option('All genres',''),...d.genres.map(g=>new Option(g,g)));
+  $('genre').dataset.options=d.genres.join('|');$('genre').value=d.genres.includes(prev)?prev:''
+ }
+ if(!$('exportSource').options.length){
+  $('extras').add(new Option('All live sources','all'));
+  $('exportSource').add(new Option('Choose a provider · '+d.sources.length+' sources','all'));
+  for(const s of d.sources){
+   $('extras').add(new Option(label(s.name),s.name));
+   $('exportSource').add(new Option(label(s.name),s.name))
+  }
+ }
+ if(!$('extras').querySelector('[value=main]')){
+  $('extras').add(new Option('★ Main Catalogue','main'));
+  $('exportSource').add(new Option('★ Main Catalogue','main'))
+ }
+ $('extras').value=source;
+ for(const [i,s] of d.sources.entries()){
+  const title=label(s.name)+' · '+fmt(s.titles);
+  for(const id of ['extras','exportSource']){
+   const option=$(id).options[i+1];if(option.text!==title)option.text=title;
+  }
+ }
+ if($('others').open)showOthers();
+}
+function showOthers(){
+ if(!data)return;
+ $('more').innerHTML='<div class="ledger"><table><thead><tr><th>Source</th><th>State</th><th>Saved + live</th><th>MAL</th><th>Posters</th><th>Banners</th><th>Chapters</th><th>URLs</th><th>Conflicts</th><th>Page errors</th><th>Held</th></tr></thead><tbody>'+
+ data.sources.map(s=>'<tr><td>'+esc(label(s.name))+'</td><td>'+esc(s.page_hold||s.state)+'</td>'+['titles','mal','posters','banners','chapters','pages','conflicts','page_errors','held'].map(k=>'<td>'+fmt(s[k])+'</td>').join('')+'</tr>').join('')+
+ '</tbody></table></div><p class="muted" style="margin-top:8px">Snapshot records can overlap across sources. Memory estimate '+fmt(Math.round(data.bytes/1e6))+' MB. A source can stop early at the session limit.</p>'
+}
+$('others').ontoggle=showOthers;
+$('showSources').onclick=()=>{$('others').open=true};
+$('extras').onchange=()=>choose($('extras').value);
+function selection(){
+ if(!data)return null;
+ if(!follow&&selected)return selected;
+ const hit=data.records[0];return hit?{source:hit.source,id:hit.id}:null;
+}
+function showList(){
+ if(!data)return;
+ const d=data; page=d.page;const board=$('board');
+ $('n').textContent=fmt(d.count);$('list').classList.toggle('on',!grid);$('grid').classList.toggle('on',grid);
+ $('range').textContent=d.count?fmt((page-1)*d.size+1)+'–'+fmt((page-1)*d.size+d.records.length)+' of '+fmt(d.count)+' records':'No matches';
+ $('pageno').textContent=page+' / '+Math.max(1,Math.ceil(d.count/d.size));
+ $('prev').disabled=page<=1;$('next').disabled=page*d.size>=d.count;
+ const sel=selection(),chosen=sel?key(sel):'';
+ const sig=JSON.stringify([chosen,grid,d.records.map(r=>[key(r),r.state,r.updated,r.poster,r.matches,r.posterFallbacks])]);
+ if(sig===lastList)return;
+ const previous=lastRecords;
+ lastList=sig;lastRecords=d.records;
+ // Preserve the poster nodes, keyboard focus and scroll position during live polls.
+ const tiles=board.querySelectorAll('.tile');
+ if(grid&&tiles.length&&tiles.length===d.records.length&&d.records.every((r,i)=>{
+  const old=previous[i];
+  return old&&key(r)===key(old)&&r.title===old.title&&r.poster===old.poster&&JSON.stringify(r.posterFallbacks)===JSON.stringify(old.posterFallbacks)&&r.mal===old.mal
+ })){
+  tiles.forEach((tile,i)=>{
+   const r=d.records[i];
+   tile.classList.toggle('sel',key(r)===chosen);
+   if(r.state!==previous[i].state)tile.querySelector('.badge').outerHTML=badge(r.state);
+   if(r.updated!==previous[i].updated){
+    tile.querySelector('.track').outerHTML=bar(r.covered,r.chapters);
+    tile.querySelector('.info small:last-child').textContent=fmt(r.covered)+' / '+fmt(r.chapters)+' ch · '+fmt(r.pages)+' URLs'
+   }
+  });
+  return
+ }
+ const top=board.scrollTop,left=board.scrollLeft;
+ const parts=d.records.map((r,i)=>{
+  const selected=key(r)===chosen?' sel':'',name=esc(r.title),sub=(r.source==='main'?label(r.provider)+' · '+fmt(r.volumes)+' vol.':label(r.source))+' · '+(r.mal?'MAL '+esc(r.mal):'ID pending');
+  const ref=fmt(r.covered)+' / '+fmt(r.chapters);
+  if(grid)return '<button class="tile'+selected+'" data-idx="'+i+'">'+cover(r).replace('</div>',badge(r.state)+'</div>')+'<div class="info"><b class="ell" title="'+name+'">'+name+'</b><small>'+sub+'</small>'+bar(r.covered,r.chapters)+'<small>'+ref+' ch · '+fmt(r.pages)+' URLs</small></div></button>';
+  return '<tr tabindex="0" data-idx="'+i+'" class="'+selected+'"><td><div class="flex">'+cover(r)+'<div class="titleCell"><b class="ell" title="'+name+'">'+name+'</b><small>'+sub+'</small></div></div></td><td>'+badge(r.state)+'</td><td><div class="barcell">'+(r.chapters?ref:'—')+bar(r.covered,r.chapters)+'</div></td><td class="num">'+fmt(r.pages)+'</td><td class="num">'+r.passed+' passed</td></tr>'
+ }).join('');
+ board.innerHTML=!parts?'<div class="empty">No titles match these filters.</div>':grid?'<div class="gallery">'+parts+'</div>':'<table><thead><tr><th>Title / source</th><th>Stage</th><th title="Chapters with page URLs / chapters listed">Ch. with URLs</th><th class="num">Page URLs</th><th class="num">Checks</th></tr></thead><tbody>'+parts+'</tbody></table>';
+ board.scrollTop=top;board.scrollLeft=left;
+}
+function kv(k,v){return '<div class="kv"><span>'+esc(k)+'</span><span>'+esc(v??'—')+'</span></div>'}
+function ledger(){
+ if(!record)return;
+ const q=searchChapter.trim().toLowerCase();
+ const list=record.chapterList.filter(c=>(!q||String(c.number??'').toLowerCase().includes(q)||c.id.toLowerCase().includes(q))&&(!missingFilter||(missingFilter==='missing'?!c.pages:missingFilter==='temp'?c.state==='temporary source URLs':!c.volume)));
+ const per=60,max=Math.max(1,Math.ceil(list.length/per));chapterPage=Math.min(chapterPage,max);
+ const subset=list.slice((chapterPage-1)*per,chapterPage*per);
+ $('chapterTable').innerHTML=subset.length?'<table><thead><tr><th>Ch.</th><th>Vol.</th><th>URLs</th><th>Release status</th></tr></thead><tbody>'+subset.map(c=>{
+   const active=c.id===record.activeChapter,desc=active?'Collecting':c.state==='indexed only'?'Count matched':c.state==='temporary source URLs'?'Temporary':c.state==='missing pages'&&['Queued','Collecting'].includes(record.state)?'Pending':c.state;
+   return '<tr data-cid="'+esc(c.id)+'" title="'+esc(c.id+' · '+(c.label||''))+'"><td>'+esc(c.number??'—')+'</td><td>'+esc(c.volume||'—')+'</td><td>'+fmt(c.pages)+' / '+esc(c.expected||'—')+'</td><td class="'+(desc==='Count matched'?'good':desc==='Pending'||c.pages?'pending':'issue')+'">'+esc(desc)+'</td></tr>'
+ }).join('')+'</tbody></table>':'<div class="empty">No chapter records here.</div>';
+ $('chapterNav').innerHTML='<small>'+fmt(list.length)+' releases</small><div class="flex"><button id="cp" aria-label="Previous chapters" '+(chapterPage===1?'disabled':'')+'>'+icon('prev')+'</button><small>'+chapterPage+' / '+max+'</small><button id="cn" aria-label="Next chapters" '+(chapterPage>=max?'disabled':'')+'>'+icon('next')+'</button></div>';
+ for(const [b,i] of [['cp',-1],['cn',1]])$(b).onclick=()=>{chapterPage+=i;ledger();$('chapterTable').scrollTop=0}
+}
+function mediaLink(k,url){
+ if(!url)return kv(k,'Missing');
+ try{const u=new URL(url);
+ if(u.protocol==='https:'&&!u.username&&!u.password)return '<div class="kv"><span>'+esc(k)+'</span><a rel="noreferrer noopener" target="_blank" class="inline" href="'+esc(assetURL(u))+'" title="'+esc(u.href)+'">'+esc(u.host)+' '+icon('arrow')+'</a></div>'
+ }catch{}
+ return kv(k,'Invalid link');
+}
+function showRecord(r){
+ const changed=key(r)!==activeKey;
+ const sig=JSON.stringify([key(r),r.updated,r.state,r.activeChapter,r.linked]);if(sig===lastDetail)return;
+ const old=$('chapterTable')?.scrollTop||0,metaOpen=$('meta')?.open;
+ const focus=document.activeElement?.id;
+ lastDetail=sig;activeKey=key(r);record=r;
+ if(changed){searchChapter='';missingFilter='';chapterPage=1}
+ const m=r.metadata,ids={...m.ids,...r.linked?.mappingIds};
+ $('detail').innerHTML='<div class="summary flex">'+cover(r)+'<div style="min-width:0">'+badge(r.state)+'<div class="name">'+esc(r.title)+'</div><div class="muted">'+esc([label(r.provider||r.source),r.kind,m.year,r.mal?'MAL '+r.mal:'MAL pending'].filter(Boolean).join(' · '))+'</div></div></div>'+
+ '<div class="inside"><button id="inspectOpen">View URLs, IDs &amp; JSON</button><div class="checksTitle flex spread"><h3>Completion checks</h3><span class="mono inline">'+r.passed+' checks passed</span></div>'+
+ (r.linked?'<div class="proofNote">'+matchLabel(r)+'</div>':'')+
+ (r.scope?'<div class="proofNote">'+esc(r.scope)+'</div>':'')+
+ (r.ranks&&Object.keys(r.ranks).length?'<div class="proofNote">'+Object.entries(r.ranks).map(([k,v])=>esc(({popular:'Popular',trending:'Trending',topRated:'Top rated'})[k])+' #'+esc(v)).join(' · ')+'</div>':'')+
+ '<div class="checks">'+r.checks.map(([name,ok,note],i)=>'<div class="check '+(ok?'pass':(i===2&&!r.banner)||i===5?'deferred':'')+'">'+icon(ok?'pass':(i===2&&!r.banner)||i===5?'defer':'hold')+'<span>'+esc(name)+'</span><small>'+esc(note)+'</small></div>').join('')+'</div>'+
+ '<details id="meta" '+(metaOpen?'open':'')+'><summary>Metadata, artwork &amp; IDs</summary>'+kv('Source ID',r.id)+kv('Status',m.status)+kv('Rating',m.rating)+kv('Genres',r.genres.join(', '))+kv('Authors',[].concat(m.authors||[]).join(', '))+mediaLink('Poster',r.poster)+mediaLink('Banner',r.bannerUrl)+Object.entries(ids).map(([k,v])=>kv(k,v)).join('')+'<p class="muted">'+esc(m.synopsis||'')+'</p></details>'+
+ '<div class="checksTitle flex spread"><h3>Chapter ledger</h3><small>'+fmt(r.pages)+' URLs</small></div><div class="ledgerTools"><input id="cq" placeholder="Chapter or ID" aria-label="Find chapter"><select id="cf" aria-label="Filter chapter issues"><option value="">All chapters</option><option value="missing">Missing URLs</option><option value="volume">No volume</option><option value="temp">Temporary</option></select></div><div class="ledger" id="chapterTable"></div><div class="foot flex spread" id="chapterNav"></div></div>';
+ $('cq').value=searchChapter;$('cf').value=missingFilter;
+ $('cq').oninput=()=>{searchChapter=$('cq').value;chapterPage=1;ledger()};
+ $('cf').onchange=()=>{missingFilter=$('cf').value;chapterPage=1;ledger()};
+ ledger();if(!changed){$('chapterTable').scrollTop=old;if(['cq','cf'].includes(focus))$(focus).focus({preventScroll:true})}
+}
+async function detail(){
+ const sel=selection(),id=++fetchId;
+ $('follow').textContent=follow?'Pin title':'Follow live';
+ if(!sel){record=null;$('detail').innerHTML='<div class="empty">No matching title selected.</div>';lastDetail='';return}
+ if(activeKey!==key(sel)||!record){$('detail').innerHTML='<div class="empty">Loading title…</div>';lastDetail=''}
+ const current=data.records.find(r=>key(r)===key(sel));
+ if(current&&activeKey===key(sel)&&lastDetail&&current.updated===record?.updated&&current.state===record?.state&&current.matches===record.matches&&current.linkedPages===record.linkedPages&&current.poster===record.poster)return;
+ const params=new URLSearchParams(sel);
+ const res=await fetch('/api/mega/detail?'+params,{cache:'no-store'});
+ if(!res.ok)throw Error('Title detail unavailable');
+ const r=await res.json();if(id===fetchId&&selection()&&key(r)===key(selection()))showRecord(r)
+}
+async function refresh(){
+ const n=++version;
+ try{
+ const p=new URLSearchParams({source,page,state:$('stage').value,q:$('q').value,genre:$('genre').value,sort:$('sort').value});
+ const res=await fetch('/api/mega/gallery?'+p,{cache:'no-store'});
+ if(!res.ok)throw Error('Request failed '+res.status);
+ const d=await res.json();if(n!==version||$('inspect').open)return;
+ data=d;showSources(d);showList();await detail();$('alerts').textContent=''
+ }catch(e){$('alerts').textContent=e.message+' · Reconnecting';$('phase').textContent='Offline';$('phase').classList.add('idle')}
+}
+function loadingRecords(){
+ ++fetchId;
+ lastList=lastDetail='';lastRecords=[];record=null;
+ $('board').innerHTML='<div class="empty">Loading titles…</div>';
+ $('detail').innerHTML='<div class="empty">Loading details…</div>';
+ $('board').scrollTop=0;
+}
+$('viewMain').onclick=()=>choose(source==='main'?'all':'main');
+window.addEventListener('hashchange',()=>{if(location.hash==='#main'&&source!=='main')choose('main')});
+function choose(s){
+ if(s==='main'||location.hash==='#main')history.replaceState(null,'',s==='main'?'#main':location.pathname);
+ loadingRecords();
+ source=s;page=1;follow=true;selected=null;$('stage').value='';$('q').value='';$('genre').value='';
+ $('board').scrollTop=0;refresh()
+}
+for(const name of ['tabs','sources'])$(name).onclick=e=>{const b=e.target.closest('[data-s]');if(b)choose(b.dataset.s)};
+$('board').onclick=e=>{
+ const hit=e.target.closest('[data-idx]');if(!hit)return;
+ const r=lastRecords[+hit.dataset.idx]; selected={source:r.source,id:r.id};follow=false;showList();inspectTitle(r)
+};
+$('board').onkeydown=e=>{if(e.key==='Enter'&&e.target.tagName==='TR')e.target.click()};
+$('follow').onclick=()=>{if(follow&&selection()){selected=selection();follow=false}else{follow=true;selected=null;page=1}refresh()};
+function jump(n=1){loadingRecords();page=n;follow=true;selected=null;$('board').scrollTop=0;refresh()}
+$('prev').onclick=()=>jump(page-1);$('next').onclick=()=>jump(page+1);
+for(const id of ['stage','genre','sort'])$(id).onchange=()=>jump();
+$('q').oninput=()=>{clearTimeout(delay);delay=setTimeout(()=>jump(),200)};
+for(const id of ['list','grid'])$(id).onclick=()=>{grid=id==='grid';$('board').scrollTop=0;showList()};
+$('control').onclick=async()=>{
+ const action={Idle:'start',Running:'pause',Paused:'resume'}[data.phase];
+ if(!action)return;
+ $('control').disabled=true;
+ try{await fetch('/api/mega/'+action,{method:'POST',headers:{'X-Collector':'local'}})}finally{refresh()}
+};
+
+// Each dialog holds a stable title response. Only fetch images for the selected release.
+let edition, editionSeq=0, inspected, imageResponse, inspectSeq=0, imageSeq=0, pageOffset=0, releaseTimer;
+function assetURL(u){
+ return /(?:^|\.)(pstatic\.net|mangadex\.network)$/.test(u.hostname)?'/img?url='+encodeURIComponent(u.href):u.href;
+}
+function urlRow(name,value){
+ let target='';
+ try{
+  const u=new URL(value);
+  if(u.protocol==='https:'&&!u.username&&!u.password)target=assetURL(u)
+ }catch{}
+ return '<div class="urlRow"><small>'+esc(name)+'</small>'+(target?
+ '<a rel="noopener noreferrer" target="_blank" href="'+esc(target)+'">'+esc(value)+'</a><button data-copy>Copy</button>':
+ '<span class="muted">'+(value?'Invalid URL':'Unavailable')+'</span>')+'</div>'
+}
+$('inspect').onclick=async e=>{
+ const b=e.target.closest('[data-copy]');if(!b)return;
+ try{await navigator.clipboard.writeText(b.previousElementSibling.textContent);b.textContent='Copied';setTimeout(()=>b.textContent='Copy',1400)}
+ catch{$('copyState').textContent='Clipboard unavailable. Select the URL to copy it.'}
+};
+function showJSON(){
+ if(!$('jsonView').hidden)$('raw').textContent=JSON.stringify({title:inspected,selectedSource:edition?.source,selectedRelease:imageResponse},null,2)
+}
+function viewJSON(on){
+ $('links').hidden=$('pagesView').hidden=on;$('jsonView').hidden=!on;
+ for(const b of $('views').children)b.classList.toggle('on',(b.dataset.view==='json')===on);
+ showJSON()
+}
+$('views').onclick=e=>{const b=e.target.closest('[data-view]');if(b)viewJSON(b.dataset.view==='json')};
+function drawPages(){
+ const images=imageResponse?.chapter?.images||[],end=Math.min(pageOffset+40,images.length);
+ $('pageURLs').innerHTML=images.slice(pageOffset,end).map(p=>urlRow('Page '+p.index,p.url)).join('')+
+ (images.length>40?'<div class="foot flex spread"><button id="older" '+(!pageOffset?'disabled':'')+'>Previous</button><span>'+fmt(pageOffset+1)+'–'+fmt(end)+' of '+fmt(images.length)+'</span><button id="newer" '+(end>=images.length?'disabled':'')+'>Next</button></div>':'');
+ if(images.length>40)for(const [k,i] of [['older',-40],['newer',40]])$(k).onclick=()=>{pageOffset+=i;drawPages();$('pageInfo').scrollIntoView({block:'start'})}
+}
+function exactRelease(chapters, wanted){
+ if(!/^[1-9]\d*$/.test(String(wanted.volume))||!/^\d+(?:\.\d+)?$/.test(String(wanted.number))||!wanted.language)return;
+ const options=chapters.filter(c=>String(c.volume)===String(wanted.volume)&&String(c.number)===String(wanted.number)&&
+  c.language===wanted.language&&c.pages>0&&c.pages===Number(c.expected)&&c.state==='indexed only');
+ if(options.length===1)return options[0]
+}
+async function alternateRelease(c,n){
+ if(edition!==inspected||!inspected.linked||!c.volume||!c.language)return;
+ const base=inspected, pick=$('editionPicker');
+ for(const [i,item] of base.linked.sources.entries()){
+  if(!item.pages||n!==imageSeq)break;
+  try{
+   const q=new URLSearchParams({source:item.source,id:item.series_id});
+   const res=await fetch('/api/mega/detail?'+q,{cache:'no-store'});if(!res.ok)continue;
+   const next=await res.json();
+   if(n!==imageSeq)return;
+   if(!next.linked?.sources.some(s=>s.source===base.source&&s.series_id===base.id))continue;
+   const hit=exactRelease(next.chapterList,c);
+   if(!hit)continue;
+   const b=document.createElement('button');
+   b.textContent='Open '+label(item.source)+' · Vol. '+hit.volume+' · Ch. '+hit.number+' · '+fmt(hit.pages)+' URLs';
+   b.onclick=()=>{pick.value=String(i+1);chooseEdition(hit.id)};
+   $('fallbackNote').replaceChildren('Separate release available  ',b);return
+  }catch{}
+ }
+}
+async function loadRelease(){
+ const sel=$('release'), i=sel.selectedIndex, n=++imageSeq;
+ imageResponse=null;pageOffset=0;$('fallbackNote').replaceChildren();drawPages();showJSON();
+ $('copyState').textContent='';$('chapterURL').replaceChildren();
+ $('backRelease').disabled=i<=0;$('nextRelease').disabled=i<0||i>=sel.length-1;
+ if(i<0){$('pageInfo').textContent=edition.chapterList.length?'No matching chapter.':'No chapters available for this source.';return}
+ const c=edition.chapterList[Number(sel.value)];
+ $('chapterURL').innerHTML=urlRow('Chapter URL',c.url);$('pageInfo').textContent='Loading page URLs…';
+ const query=new URLSearchParams({source:edition.source,id:edition.id,chapter:c.id});
+ try{
+  const res=await fetch('/api/mega/images?'+query,{cache:'no-store'});
+  if(!res.ok)throw Error();
+  const body=await res.json();if(n!==imageSeq)return;
+  imageResponse=body;
+  const x=body.chapter;
+  $('pageInfo').textContent=fmt(x.pages)+' page URLs · '+x.state+' · Release ID '+x.id;
+  drawPages();showJSON();if(!x.pages||Number(x.expected)>x.pages)alternateRelease(x,n)
+ }catch{if(n===imageSeq)$('pageInfo').textContent='Could not load this release. Reopen the title to retry.'}
+}
+function releases(cid){
+ const q=$('findRelease').value.trim().toLowerCase(),select=$('release');
+ const options=[];
+ edition.chapterList.forEach((c,i)=>{
+  const text=['Vol. '+(c.volume||'—'),'Ch. '+(c.number||c.number===0?c.number:'—'),c.language,fmt(c.pages)+' URLs',c.label,c.id].filter(Boolean).join(' · ');
+  if(q&&!([c.number,c.label,c.id,c.volume].some(v=>String(v??'').toLowerCase().includes(q))))return;
+  options.push(new Option(text,i,false,c.id===cid))
+ });
+ select.replaceChildren(...options);select.disabled=!options.length;loadRelease()
+}
+$('release').onchange=loadRelease;
+$('findRelease').oninput=()=>{clearTimeout(releaseTimer);releaseTimer=setTimeout(()=>{if(edition)releases()},180)};
+for(const [k,i] of [['backRelease',-1],['nextRelease',1]])$(k).onclick=()=>{$('release').selectedIndex+=i;loadRelease()};
+$('dismiss').onclick=()=>$('inspect').close();
+$('inspect').onclose=()=>{clearTimeout(releaseTimer);inspectSeq++;imageSeq++;editionSeq++;edition=inspected=imageResponse=null;$('raw').textContent='';refresh()};
+function matchLabel(r){
+ const m=r.linked;
+ if(m.blocked)return 'Conflicting IDs · automatic matching paused';
+ const count=m.sources.length;
+ return (count?fmt(count)+' linked source records · '+fmt(r.linkedPages)+' alternate page URLs':'No confirmed source links yet')+
+  (m.review.length?' · '+fmt(m.review.length)+' name matches held for review':'')
+}
+async function chooseEdition(cid){
+ const token=++editionSeq, pick=$('editionPicker'), item=inspected.linked?.sources[Number(pick.value)-1];
+ clearTimeout(releaseTimer);++imageSeq;imageResponse=null;edition=null;
+ $('release').replaceChildren();$('release').disabled=$('findRelease').disabled=$('backRelease').disabled=$('nextRelease').disabled=true;
+ $('fallbackNote').replaceChildren();$('chapterURL').replaceChildren();$('pageURLs').replaceChildren();$('findRelease').value='';
+ $('pageInfo').textContent='Loading source releases…';showJSON();
+ try{
+  let next=inspected;
+  if(item){
+   const q=new URLSearchParams({source:item.source,id:item.series_id});
+   const res=await fetch('/api/mega/detail?'+q,{cache:'no-store'});
+   if(!res.ok)throw Error();
+   next=await res.json();
+   if(!next.linked?.sources.some(s=>s.source===inspected?.source&&s.series_id===inspected?.id))throw Error();
+   if(cid!=null&&!next.chapterList.some(c=>c.id===cid))throw Error()
+  }
+  if(token!==editionSeq)return;
+  edition=next;$('findRelease').disabled=false;
+  $('releaseCount').textContent=label(next.provider||next.source)+' · '+fmt(next.chapters)+' releases · '+fmt(next.pages)+' page URLs';
+  releases(cid??next.chapterList.find(c=>c.pages)?.id)
+ }catch{if(token===editionSeq)$('pageInfo').textContent='Source changed or unavailable. Reopen the title to check the match.'}
+}
+$('editionPicker').onchange=()=>chooseEdition();
+async function inspectTitle(r,cid){
+ const token=++inspectSeq;
+ $('mini').innerHTML=cover(r);$('recordName').textContent=r.title;$('provider').textContent=label(r.provider||r.source)+' / '+r.id;
+ $('descriptor').textContent='Loading…';$('modalBody').hidden=true;$('inspect').showModal();
+ try{
+  const query=new URLSearchParams({source:r.source,id:r.id});
+  const res=await fetch('/api/mega/detail?'+query,{cache:'no-store'});
+  if(!res.ok)throw Error();
+  const info=await res.json();if(token!==inspectSeq)return;
+  inspected=info;viewJSON(false);
+  const meta=info.metadata;
+  $('descriptor').textContent=[info.kind,meta.status,info.genres.join(', ')].filter(Boolean).join(' · ')||'Metadata pending';
+  $('art').innerHTML=urlRow('Poster URL',info.poster)+urlRow('Banner URL',info.bannerUrl).replace('Unavailable','Optional · add later');
+  $('editionInfo').hidden=info.provider!=='atsu';
+  $('editionInfo').textContent=info.provider==='atsu'?'Atsu supplied the releases and pages. The matching MangaDex volume index supplied the chapter boundaries. See volumeEvidence in JSON for release IDs.':'';
+  const m=info.linked;
+  const ids={mal_id:info.mal||'Pending',anilist_id:info.anilist||'Pending',...meta.ids,...m?.mappingIds};
+  const more=[...(m?.posterUrls||[]).filter(u=>u!==info.poster).map((u,i)=>urlRow('Poster '+(i+1),u)),
+              ...(m?.bannerUrls||[]).filter(u=>u!==info.bannerUrl).map((u,i)=>urlRow('Banner '+(i+1),u))];
+  $('alternates').hidden=!more.length;$('alternates').open=false;
+  $('alternates').querySelector('summary').textContent=fmt(more.length)+' fallback artwork URLs · unverified';
+  $('otherArt').innerHTML=more.join('');
+  $('joinSummary').textContent=m?[matchLabel(info),m.sources.map(x=>label(x.source)).join(', '),
+    m.conflicts.length?'Check conflicting IDs · '+m.conflicts.join(', '):'',
+    m.sources.length?'Green IDs come from linked records. Each release stays with its source.':''].filter(Boolean).join(' · '):'';
+  const picker=$('editionPicker');
+  picker.replaceChildren(new Option(label(info.source)+' · Original · '+fmt(info.chapters)+' chapters · '+fmt(info.pages)+' URLs','0'));
+  (m?.sources||[]).forEach((x,i)=>{if(x.chapters)picker.add(new Option(label(x.source)+' · '+x.series_id+' · '+fmt(x.chapters)+' chapters · '+fmt(x.pages)+' URLs',i+1))});
+  picker.hidden=picker.length<2;
+  if(!info.pages&&cid==null&&m?.sources[0]?.pages)picker.value='1';
+  $('mapping').innerHTML=Object.entries(ids).map(([k,v])=>'<span class="idchip'+(m?.mappingIds[k]&&!meta.ids?.[k]?' added':'')+'"><small>'+esc(k.replace(/_id$/,'').replaceAll('_',' ').toUpperCase())+'</small>'+esc(v)+'</span>').join('');
+  $('releaseCount').textContent=(info.provider==='atsu'?'Atsu · ':'')+fmt(info.chapters)+' releases · '+fmt(info.pages)+' page URLs';
+  $('findRelease').value='';$('modalBody').hidden=false;$('modalBody').scrollTop=0;
+  await chooseEdition(cid)
+ }catch{if(token===inspectSeq)$('descriptor').textContent='Unable to open title details. Close and try again.'}
+}
+$('detail').onclick=e=>{
+ const hit=e.target.closest('[data-cid],#inspectOpen,.summary .cover');if(hit&&record)inspectTitle(record,hit.dataset.cid)
+};
+
+function exportsList(){
+ const site=$('exportSource').value;
+ $('sourceFile').hidden=site==='all';
+ $('sourceCSV').href='/api/mega/export/combined.csv?source='+encodeURIComponent(site);
+ $('sourceCSV').innerHTML=esc(label(site))+' · All fields CSV '+icon('download');
+ const count=site==='main'?data.main?.titles:data.sources.find(s=>s.name===site)?.titles;
+ $('exportNotice').textContent=site!=='all'&&!count?'No records from this source yet. This file contains headers only.':'Includes source records, ordered chapter images and staging candidates in JSON. Original CSVs retain raw links. Large titles may exceed spreadsheet cell limits.';
+ $('files').innerHTML=['titles','mappings','posters','banners','chapters','chapter_images'].map(k=>'<a class="button" href="/api/mega/export/'+k+'.csv?source='+encodeURIComponent($('exportSource').value)+'">'+k+'.csv '+icon('download')+'</a>').join('')
+}
+$('download').onclick=$('openExport').onclick=e=>{e.preventDefault();if(!data)return;$('exportSource').value=source;exportsList();$('exports').showModal()};
+$('exportSource').onchange=exportsList;$('close').onclick=()=>$('exports').close();
+refresh();setInterval(()=>{if(!document.hidden&&!$('inspect').open&&!$('exports').open)refresh()},4000);
+</script></body></html>
+
