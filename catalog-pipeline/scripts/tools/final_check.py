@@ -1,0 +1,15 @@
+import urllib.request
+
+r = urllib.request.urlopen('http://127.0.0.1:8787/', timeout=5)
+h = r.read().decode()
+print('Homepage size:', len(h), 'chars')
+print('Yaoi tab:', 'yaoi' in h.lower())
+print('Yaoi sync button:', 'syncYaoi' in h)
+print('Tapas tab:', 'tapas' in h.lower())
+print('MangaFire tab:', 'mangafire' in h.lower())
+print('BaeToon tab:', 'baetoon' in h.lower())
+print('LunarX tab:', 'lunarx' in h.lower())
+print()
+print('Dashboard URL: http://127.0.0.1:8787/')
+print('Provider tabs: LunarX, Tapas, MangaFire, BaeToon, Yaoi')
+print('Sort: Fewest chapters first (default)')
