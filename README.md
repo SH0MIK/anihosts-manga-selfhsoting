@@ -8,7 +8,7 @@ Checked on 24 December 2026. The local dashboard is running at [http://127.0.0.1
 
 | Area | Current state |
 |---|---|
-| Main preview | 41 titles, 171 volumes, 1,437 chapters and 31,553 page URLs |
+| Main preview | 42 titles, 172 volumes, 1,449 chapters and 31,770 page URLs |
 | Collectors running | Atsu, FanFox and MangaKatana |
 | Sources configured | 19. Sixteen currently have rows or listing results |
 | Source matching | Incoming rows are joined by matching external IDs and title names. ID conflicts stop automatic matching. Name-only matches are shown for review. |

@@ -8,7 +8,7 @@ The local tracker checks 19 configured sources. Atsu, FanFox and MangaKatana are
 
 The dashboard matches shared IDs and title names. Shared IDs plus a title agreement allow source records to link. Conflicting IDs stop automatic matching. A name-only match is shown for manual review. Art URLs from linked records are fallback candidates. Image files and dimensions are checked before a fallback can support Main.
 
-Main is a session preview. As checked on 24 December it had 41 titles, 171 volumes, 1,437 chapters and 31,553 source page URLs. Each title must have a mapped identity, a passing portrait poster, at least one independently indexed complete volume and ordered page URLs with passing image checks. A wide banner is optional. The Main storage readback check is still pending.
+Main is a session preview. As checked on 24 December it had 42 titles, 172 volumes, 1,449 chapters and 31,770 source page URLs. Each title must have a mapped identity, a passing portrait poster, at least one independently indexed complete volume and ordered page URLs with passing image checks. A wide banner is optional. The Main storage readback check is still pending.
 
 The collector currently reads existing local catalogue files and stores new session rows in RAM. A stopped process loses the new rows and Main additions. The new Ubuntu VM is not part of this run.
 
