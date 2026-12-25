@@ -79,12 +79,14 @@ async function imgdbReadback(env, publicUrl, expectedHash) {
   ) {
     throw new Error("ImgDB returned an unsafe public URL.");
   }
-  // Public image reads are unauthenticated. Omitting Referer also avoids
-  // triggering ImgDB's browser hotlink allow-list during server-side checks.
+  // ImgDB owner confirmed its WAF blocks unauthenticated readback requests.
+  // Authenticate this GET with the same server-side API key used for uploads.
   const response = await fetch(url.toString(), {
     method: "GET",
-    headers: { "accept": "image/*" },
-    referrerPolicy: "no-referrer",
+    headers: {
+      "accept": "image/*",
+      "authorization": "Bearer " + env.IMGDB_API_KEY
+    },
     redirect: "follow"
   });
   if (!response.ok) {
