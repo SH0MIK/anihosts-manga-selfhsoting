@@ -62,11 +62,17 @@ async function handle(req, res) {
         "accept": "image/jpeg,image/png,image/webp,image/avif",
         "authorization": "Bearer " + imgdbApiKey
       },
-      redirect: "manual",
+      redirect: "follow",
       signal: AbortSignal.timeout(20_000)
     });
   } catch {
     return sendJson(res, 502, { success: false, error: "ImgDB readback request failed." });
+  }
+
+  const finalUrl = new URL(upstream.url || upstreamUrl);
+  if (finalUrl.hostname !== "imgdb.xyz") {
+    try { await upstream.body?.cancel(); } catch {}
+    return sendJson(res, 502, { success: false, error: "ImgDB redirected to an unexpected host." });
   }
 
   if (!upstream.ok) {
