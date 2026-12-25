@@ -77,11 +77,16 @@ async function handleAdmin(request, env, url) {
     if (!BATCH_ID_PATTERN.test(id)) return fail("Invalid import batch ID.");
     if (!/^[a-z0-9_-]+$/i.test(dataset)) return fail("Invalid dataset name.");
     if (!fileName) return fail("A CSV filename is required.");
+    const fileSize = Number(body.fileSize);
+    const lastModified = Number(body.lastModified);
+    if (!Number.isSafeInteger(fileSize) || fileSize < 0 || !Number.isSafeInteger(lastModified) || lastModified < 0) {
+      return fail("Invalid file size or modification timestamp.");
+    }
     const metadata = JSON.stringify({
       dataset,
       fileName,
-      fileSize: Number(body.fileSize) || 0,
-      lastModified: Number(body.lastModified) || 0,
+      fileSize,
+      lastModified,
       mode: "raw-staging"
     });
     await env.DB.prepare(
@@ -91,8 +96,13 @@ async function handleAdmin(request, env, url) {
     if (!result) return fail("Could not create import batch.", 500);
     let storedMetadata = {};
     try { storedMetadata = JSON.parse(result.metadata_json || "{}"); } catch {}
-    if (storedMetadata.dataset !== dataset || storedMetadata.fileName !== fileName) {
-      return fail("This batch ID is already associated with a different file.", 409);
+    if (
+      storedMetadata.dataset !== dataset ||
+      storedMetadata.fileName !== fileName ||
+      storedMetadata.fileSize !== fileSize ||
+      storedMetadata.lastModified !== lastModified
+    ) {
+      return fail("This batch ID is already associated with a different file snapshot.", 409);
     }
     return json({ success: true, batch: result });
   }
