@@ -70,33 +70,38 @@ function stripSecrets(value) {
 
 async function imgdbReadback(env, publicUrl, expectedHash) {
   const url = new URL(publicUrl);
+  const match = url.pathname.match(/^\\/i\\/([A-Za-z0-9_-]{1,160})\\/?$/);
   if (
     url.protocol !== "https:" ||
     url.hostname !== "imgdb.xyz" ||
     url.username ||
     url.password ||
-    !url.pathname.startsWith("/i/")
+    !match
   ) {
     throw new Error("ImgDB returned an unsafe public URL.");
   }
-  // ImgDB owner confirmed its WAF blocks unauthenticated readback requests.
-  // Authenticate this GET with the same server-side API key used for uploads.
-  const response = await fetch(url.toString(), {
+
+  // Readback runs through the Railway bridge so ImgDB sees a different
+  // outbound network path from the direct Cloudflare Worker request.
+  const bridgeUrl = "https://anivault-api.up.railway.app/bridge/imgdb/" + encodeURIComponent(match[1]);
+  const response = await fetch(bridgeUrl, {
     method: "GET",
     headers: {
       "accept": "image/*",
-      "authorization": "Bearer " + env.IMGDB_API_KEY
+      "x-imgdb-api-key": env.IMGDB_API_KEY
     },
-    redirect: "follow"
+    redirect: "manual",
+    signal: AbortSignal.timeout(25000)
   });
   if (!response.ok) {
     const detail = (await response.clone().text()).slice(0, 240).replace(/[\\r\\n\\t]+/g, " ");
-    const finalUrl = new URL(response.url || url.toString());
     throw new Error(
-      "ImgDB readback returned HTTP " + response.status +
-      " from " + finalUrl.hostname + finalUrl.pathname +
+      "ImgDB bridge readback returned HTTP " + response.status +
       (detail ? ": " + detail : ".")
     );
+  }
+  if (response.headers.get("x-imgdb-bridge") !== "railway") {
+    throw new Error("ImgDB readback did not come through the trusted Railway bridge.");
   }
   const type = (response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
   if (!IMGDB_ALLOWED_TYPES.has(type)) throw new Error("ImgDB readback returned an unsupported image type.");
