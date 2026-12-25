@@ -68,10 +68,14 @@ function stripSecrets(value) {
   return output;
 }
 
-async function imgdbReadback(publicUrl, expectedHash) {
+async function imgdbReadback(env, publicUrl, expectedHash) {
   const url = new URL(publicUrl);
   if (url.protocol !== "https:" || url.username || url.password) throw new Error("ImgDB returned an unsafe public URL.");
-  const response = await fetch(url.toString(), { method: "GET", redirect: "follow" });
+  const response = await fetch(url.toString(), {
+    method: "GET",
+    headers: { "authorization": "Bearer " + env.IMGDB_API_KEY, "accept": "image/*" },
+    redirect: "follow"
+  });
   if (!response.ok) throw new Error("ImgDB readback returned HTTP " + response.status + ".");
   const type = (response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
   if (!IMGDB_ALLOWED_TYPES.has(type)) throw new Error("ImgDB readback returned an unsupported image type.");
@@ -104,7 +108,7 @@ async function uploadImgdbBytes(env, { assetKey, assetKind, bytes, mimeType }) {
   }
   if (prior?.storage_file_id && prior.public_url) {
     if (prior.source_checksum_sha256 !== checksum) throw new Error("This asset key already points to a different image. Use a new asset key; the previous ImgDB object was not overwritten.");
-    const check = await imgdbReadback(prior.public_url, checksum);
+    const check = await imgdbReadback(env, prior.public_url, checksum);
     await env.DB.prepare(
       "UPDATE storage_uploads SET upload_state = 'verified', verified_at = strftime('%Y-%m-%dT%H:%M:%fZ','now'), last_error = NULL, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?"
     ).bind(prior.id).run();
@@ -135,7 +139,7 @@ async function uploadImgdbBytes(env, { assetKey, assetKind, bytes, mimeType }) {
       "UPDATE storage_uploads SET storage_file_id = ?, public_url = ?, mime_type = ?, byte_size = ?, upload_state = 'uploaded', uploaded_at = strftime('%Y-%m-%dT%H:%M:%fZ','now'), receipt_json = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?"
     ).bind(fileId, publicUrl, mimeType, bytes.byteLength, JSON.stringify(receipt), id).run();
 
-    const verified = await imgdbReadback(publicUrl, checksum);
+    const verified = await imgdbReadback(env, publicUrl, checksum);
     await env.DB.prepare(
       "UPDATE storage_uploads SET upload_state = 'verified', verified_at = strftime('%Y-%m-%dT%H:%M:%fZ','now'), last_error = NULL, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?"
     ).bind(id).run();
