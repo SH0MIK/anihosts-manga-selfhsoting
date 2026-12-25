@@ -72,80 +72,29 @@ async function imgdbReadback(env, publicUrl, expectedHash) {
   const url = new URL(publicUrl);
   const pathParts = url.pathname.split("/").filter(Boolean);
   const imageId = pathParts.length === 2 && pathParts[0] === "i" ? pathParts[1] : "";
-  if (
-    url.protocol !== "https:" ||
-    url.hostname !== "imgdb.xyz" ||
-    url.port ||
-    url.username ||
-    url.password ||
-    url.search ||
-    url.hash ||
-    !/^[A-Za-z0-9_-]{1,160}$/.test(imageId)
-  ) {
-    throw new Error("ImgDB returned an unsafe public URL.");
-  }
-  if (!env.IMGDB_API_KEY) {
-    throw new Error("ImgDB is not configured. Add the IMGDB_API_KEY Worker secret first.");
-  }
-
-  // Read the original image directly from ImgDB. The API key stays inside
-  // this Worker and is never exposed to the browser or a third-party bridge.
+  if (url.protocol !== "https:" || url.hostname !== "imgdb.xyz" || url.port || url.username || url.password || url.search || url.hash || !/^[A-Za-z0-9_-]{1,160}$/.test(imageId)) throw new Error("ImgDB returned an unsafe public URL.");
+  if (!env.IMGDB_API_KEY) throw new Error("ImgDB is not configured. Add the IMGDB_API_KEY Worker secret first.");
   const response = await fetch("https://imgdb.xyz/i/" + encodeURIComponent(imageId), {
     method: "GET",
-    headers: {
-      "authorization": "Bearer " + env.IMGDB_API_KEY,
-      "accept": "image/jpeg, image/png, image/webp, image/avif"
-    },
+    headers: { "authorization": "Bearer " + env.IMGDB_API_KEY, "accept": "image/jpeg, image/png, image/webp, image/avif" },
     redirect: "manual",
     signal: AbortSignal.timeout(25000)
   });
   if (!response.ok) {
     const detail = (await response.clone().text()).slice(0, 240).replace(/[\\r\\n\\t]+/g, " ");
-    throw new Error(
-      "ImgDB authenticated readback returned HTTP " + response.status +
-      (detail ? ": " + detail : ".")
-    );
+    throw new Error("ImgDB authenticated readback returned HTTP " + response.status + (detail ? ": " + detail : "."));
   }
-  if (response.status >= 300 && response.status < 400) {
-    throw new Error("ImgDB readback unexpectedly returned a redirect.");
-  }
+  if (response.status >= 300 && response.status < 400) throw new Error("ImgDB readback unexpectedly returned a redirect.");
   const type = (response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
   if (!IMGDB_ALLOWED_TYPES.has(type)) throw new Error("ImgDB readback returned an unsupported image type.");
   const lengthHeader = response.headers.get("content-length");
-  if (lengthHeader !== null) {
-    const length = Number(lengthHeader);
-    if (!Number.isSafeInteger(length) || length < 1 || length > IMGDB_MAX_IMAGE_BYTES) {
-      throw new Error("ImgDB readback exceeded the image size limit.");
-    }
-  }
-
-  // Enforce the limit while streaming, even if ImgDB omits Content-Length.
+  if (lengthHeader !== null) { const length = Number(lengthHeader); if (!Number.isSafeInteger(length) || length < 1 || length > IMGDB_MAX_IMAGE_BYTES) throw new Error("ImgDB readback exceeded the image size limit."); }
   const reader = response.body?.getReader();
   if (!reader) throw new Error("ImgDB readback returned an empty response.");
-  const chunks = [];
-  let total = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      total += value.byteLength;
-      if (total > IMGDB_MAX_IMAGE_BYTES) {
-        await reader.cancel();
-        throw new Error("ImgDB readback exceeded the image size limit.");
-      }
-      chunks.push(value);
-    }
-  } finally {
-    reader.releaseLock();
-  }
+  const chunks = []; let total = 0;
+  try { while (true) { const { done, value } = await reader.read(); if (done) break; total += value.byteLength; if (total > IMGDB_MAX_IMAGE_BYTES) { await reader.cancel(); throw new Error("ImgDB readback exceeded the image size limit."); } chunks.push(value); } } finally { reader.releaseLock(); }
   if (total < 1) throw new Error("ImgDB readback returned an empty image.");
-  const bytes = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-
+  const bytes = new Uint8Array(total); let offset = 0; for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
   const actualHash = await sha256Hex(bytes);
   if (actualHash !== expectedHash) throw new Error("ImgDB readback checksum did not match the uploaded image.");
   return { byteSize: bytes.byteLength, mimeType: type, checksum: actualHash };
@@ -167,11 +116,7 @@ async function uploadImgdbBytes(env, { assetKey, assetKind, bytes, mimeType }) {
   ).bind(assetKey).first();
 
   if (prior?.upload_state === "verified" && prior.source_checksum_sha256 === checksum && prior.public_url) {
-    // Re-check the saved receipt through the currently configured bridge.
-    // This makes the existing pilot receipt useful for bridge cutover tests
-    // without creating another ImgDB object.
-    const check = await imgdbReadback(env, prior.public_url, checksum);
-    return { success: true, alreadyVerified: true, assetKey, fileId: prior.storage_file_id, url: prior.public_url, mimeType: check.mimeType, byteSize: check.byteSize, checksum: check.checksum };
+    return { success: true, alreadyVerified: true, assetKey, fileId: prior.storage_file_id, url: prior.public_url, mimeType: prior.mime_type, byteSize: prior.byte_size };
   }
   if (prior?.storage_file_id && prior.public_url) {
     if (prior.source_checksum_sha256 !== checksum) throw new Error("This asset key already points to a different image. Use a new asset key; the previous ImgDB object was not overwritten.");
