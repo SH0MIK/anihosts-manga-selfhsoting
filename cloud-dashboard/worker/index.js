@@ -48,12 +48,147 @@ async function batchStatus(env, id) {
   return { ...batch, staged_rows: counts?.staged_rows || 0, first_row: counts?.first_row ?? null, last_row: counts?.last_row ?? null };
 }
 
+
+const IMGDB_MAX_IMAGE_BYTES = 1_950_000;
+const IMGDB_ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/avif"]);
+
+async function sha256Hex(bytes) {
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return [...new Uint8Array(digest)].map(value => value.toString(16).padStart(2, "0")).join("");
+}
+
+function stripSecrets(value) {
+  if (Array.isArray(value)) return value.map(stripSecrets);
+  if (!value || typeof value !== "object") return value;
+  const output = {};
+  for (const [key, child] of Object.entries(value)) {
+    if (/token|secret|api.?key|authorization|password|credential/i.test(key)) continue;
+    output[key] = stripSecrets(child);
+  }
+  return output;
+}
+
+async function imgdbReadback(publicUrl, expectedHash) {
+  const url = new URL(publicUrl);
+  if (url.protocol !== "https:" || url.username || url.password) throw new Error("ImgDB returned an unsafe public URL.");
+  const response = await fetch(url.toString(), { method: "GET", redirect: "follow" });
+  if (!response.ok) throw new Error("ImgDB readback returned HTTP " + response.status + ".");
+  const type = (response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+  if (!IMGDB_ALLOWED_TYPES.has(type)) throw new Error("ImgDB readback returned an unsupported image type.");
+  const length = Number(response.headers.get("content-length") || 0);
+  if (length > IMGDB_MAX_IMAGE_BYTES) throw new Error("ImgDB readback exceeded the image size limit.");
+  const bytes = await response.arrayBuffer();
+  if (bytes.byteLength > IMGDB_MAX_IMAGE_BYTES) throw new Error("ImgDB readback exceeded the image size limit.");
+  const actualHash = await sha256Hex(bytes);
+  if (actualHash !== expectedHash) throw new Error("ImgDB readback checksum did not match the uploaded image.");
+  return { byteSize: bytes.byteLength, mimeType: type, checksum: actualHash };
+}
+
+async function uploadImgdbBytes(env, { assetKey, assetKind, bytes, mimeType }) {
+  if (!env.IMGDB_API_KEY) throw new Error("ImgDB is not configured. Add the IMGDB_API_KEY Worker secret first.");
+  if (!assetKey || assetKey.length > 300) throw new Error("A valid asset key is required.");
+  if (!["test", "chapter_page", "poster", "banner"].includes(assetKind)) throw new Error("Unsupported image asset type.");
+  if (!IMGDB_ALLOWED_TYPES.has(mimeType)) throw new Error("Only JPEG, PNG, WebP and AVIF images are supported.");
+  if (!(bytes instanceof Uint8Array) || bytes.byteLength < 1 || bytes.byteLength > IMGDB_MAX_IMAGE_BYTES) {
+    throw new Error("Image must be between 1 byte and 1.95 MB.");
+  }
+
+  const checksum = await sha256Hex(bytes);
+  const id = "imgdb_" + (await sha256Hex(new TextEncoder().encode(assetKey))).slice(0, 48);
+  let prior = await env.DB.prepare(
+    "SELECT id, storage_file_id, public_url, source_checksum_sha256, upload_state, mime_type, byte_size, receipt_json FROM storage_uploads WHERE asset_key = ? AND storage_provider = 'imgdb' ORDER BY created_at DESC LIMIT 1"
+  ).bind(assetKey).first();
+
+  if (prior?.upload_state === "verified" && prior.source_checksum_sha256 === checksum && prior.public_url) {
+    return { success: true, alreadyVerified: true, assetKey, fileId: prior.storage_file_id, url: prior.public_url, mimeType: prior.mime_type, byteSize: prior.byte_size };
+  }
+  if (prior?.storage_file_id && prior.public_url) {
+    if (prior.source_checksum_sha256 !== checksum) throw new Error("This asset key already points to a different image. Use a new asset key; the previous ImgDB object was not overwritten.");
+    const check = await imgdbReadback(prior.public_url, checksum);
+    await env.DB.prepare(
+      "UPDATE storage_uploads SET upload_state = 'verified', verified_at = strftime('%Y-%m-%dT%H:%M:%fZ','now'), last_error = NULL, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?"
+    ).bind(prior.id).run();
+    return { success: true, alreadyVerified: true, assetKey, fileId: prior.storage_file_id, url: prior.public_url, mimeType: check.mimeType, byteSize: check.byteSize };
+  }
+
+  await env.DB.prepare(
+    "INSERT OR IGNORE INTO storage_uploads (id, asset_key, asset_kind, storage_provider, source_checksum_sha256, mime_type, byte_size, upload_state, attempts, receipt_json) VALUES (?, ?, ?, 'imgdb', ?, ?, ?, 'uploading', 1, '{}')"
+  ).bind(id, assetKey, assetKind, checksum, mimeType, bytes.byteLength).run();
+
+  try {
+    const response = await fetch("https://imgdb.xyz/i", {
+      method: "POST",
+      headers: { "authorization": "Bearer " + env.IMGDB_API_KEY, "content-type": mimeType },
+      body: bytes
+    });
+    const raw = await response.text();
+    let payload;
+    try { payload = JSON.parse(raw); } catch { payload = { message: raw.slice(0, 500) }; }
+    if (!response.ok) throw new Error("ImgDB upload failed (HTTP " + response.status + "): " + String(payload.message || payload.error || "Unknown ImgDB error").slice(0, 300));
+    const data = payload.data || payload.result || payload;
+    const fileId = String(data.id || data.fileId || "");
+    const publicUrl = String(data.url || data.publicUrl || "");
+    if (!fileId || !publicUrl) throw new Error("ImgDB upload response did not include both an id and a public URL.");
+
+    const receipt = { id: fileId, url: publicUrl, contentType: data.contentType || mimeType, size: data.size || bytes.byteLength };
+    await env.DB.prepare(
+      "UPDATE storage_uploads SET storage_file_id = ?, public_url = ?, mime_type = ?, byte_size = ?, upload_state = 'uploaded', uploaded_at = strftime('%Y-%m-%dT%H:%M:%fZ','now'), receipt_json = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?"
+    ).bind(fileId, publicUrl, mimeType, bytes.byteLength, JSON.stringify(receipt), id).run();
+
+    const verified = await imgdbReadback(publicUrl, checksum);
+    await env.DB.prepare(
+      "UPDATE storage_uploads SET upload_state = 'verified', verified_at = strftime('%Y-%m-%dT%H:%M:%fZ','now'), last_error = NULL, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?"
+    ).bind(id).run();
+    return { success: true, alreadyVerified: false, assetKey, fileId, url: publicUrl, mimeType: verified.mimeType, byteSize: verified.byteSize, checksum: verified.checksum };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "ImgDB upload failed.";
+    await env.DB.prepare(
+      "UPDATE storage_uploads SET upload_state = CASE WHEN storage_file_id IS NULL THEN 'failed' ELSE 'uploaded' END, attempts = attempts + 1, last_error = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?"
+    ).bind(message.slice(0, 1000), id).run();
+    throw error;
+  }
+}
+
 async function handleAdmin(request, env, url) {
   if (!env.ADMIN_TOKEN) return fail("Admin access is not configured yet.", 503);
   if (!authorized(request, env)) return fail("Unauthorised.", 401);
 
   const path = url.pathname.replace(/\/+$/, "") || "/";
   const method = request.method;
+
+
+  if (method === "GET" && path === "/api/admin/storage/account") {
+    if (!env.IMGDB_API_KEY) return fail("ImgDB is not configured. Add the IMGDB_API_KEY Worker secret first.", 503);
+    const response = await fetch("https://imgdb.xyz/account", { headers: { "authorization": "Bearer " + env.IMGDB_API_KEY, "accept": "application/json" } });
+    const raw = await response.text();
+    let account;
+    try { account = JSON.parse(raw); } catch { account = { response: raw.slice(0, 2000) }; }
+    if (!response.ok) return fail("ImgDB account check failed (HTTP " + response.status + "). Verify the API key and partner access.", response.status === 401 || response.status === 403 ? 502 : 502);
+    return json({ success: true, account: stripSecrets(account) });
+  }
+
+  if (method === "GET" && path === "/api/admin/storage/recent") {
+    const result = await env.DB.prepare(
+      "SELECT asset_key, asset_kind, storage_file_id, public_url, mime_type, byte_size, upload_state, attempts, last_error, uploaded_at, verified_at, created_at FROM storage_uploads ORDER BY created_at DESC LIMIT 12"
+    ).all();
+    return json({ success: true, uploads: result.results || [] });
+  }
+
+  if (method === "POST" && path === "/api/admin/storage/test-upload") {
+    if (!env.IMGDB_API_KEY) return fail("ImgDB is not configured. Add the IMGDB_API_KEY Worker secret first.", 503);
+    const length = Number(request.headers.get("content-length") || 0);
+    if (length > IMGDB_MAX_IMAGE_BYTES) return fail("Test image must be 1.95 MB or smaller.");
+    const mimeType = (request.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+    const bytes = new Uint8Array(await request.arrayBuffer());
+    if (bytes.byteLength > IMGDB_MAX_IMAGE_BYTES) return fail("Test image must be 1.95 MB or smaller.");
+    const assetKey = String(request.headers.get("x-asset-key") || "").trim();
+    try {
+      const result = await uploadImgdbBytes(env, { assetKey, assetKind: "test", bytes, mimeType });
+      return json(result);
+    } catch (error) {
+      return fail(error instanceof Error ? error.message : "ImgDB test upload failed.", 502);
+    }
+  }
 
   if (method === "GET" && path === "/api/admin/status") {
     const [totals, datasets, batches] = await Promise.all([
