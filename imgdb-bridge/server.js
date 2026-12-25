@@ -93,15 +93,28 @@ async function handle(req, res) {
     return sendJson(res, 413, { success: false, error: "Image exceeds the 1.95 MB limit." });
   }
 
-  let bytes;
+  const chunks = [];
+  let totalBytes = 0;
   try {
-    bytes = new Uint8Array(await upstream.arrayBuffer());
+    if (!upstream.body) throw new Error("Missing upstream body");
+    const reader = upstream.body.getReader();
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > MAX_IMAGE_BYTES) {
+        await reader.cancel();
+        return sendJson(res, 413, { success: false, error: "Image exceeds the 1.95 MB limit." });
+      }
+      chunks.push(Buffer.from(value));
+    }
   } catch {
     return sendJson(res, 502, { success: false, error: "Could not read ImgDB response bytes." });
   }
-  if (bytes.byteLength < 1 || bytes.byteLength > MAX_IMAGE_BYTES) {
-    return sendJson(res, 413, { success: false, error: "Image is empty or exceeds the 1.95 MB limit." });
+  if (totalBytes < 1) {
+    return sendJson(res, 502, { success: false, error: "ImgDB returned an empty image." });
   }
+  const bytes = Buffer.concat(chunks, totalBytes);
 
   res.writeHead(200, {
     "content-type": contentType,
