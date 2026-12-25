@@ -9,7 +9,7 @@ This is a separate, mobile-friendly admin surface for the Manga-host D1 database
 - The Worker requires the `ADMIN_TOKEN` secret and writes raw rows to `import_rows`.
 - Each row is idempotent within its batch using `(batch_id, row_index)`.
 - D1 stores the batch state and imported row count after each request.
-- Re-selecting the same file in the same browser session can resume from the saved batch ID and D1 row count.
+- Re-selecting the same file can resume from the saved batch ID and D1 row count. Resume now checks the saved dataset, filename, file size, modification time, and contiguous staged-row cursor before continuing.
 - The dashboard does not create published manga, chapter releases, artwork records, or page URLs yet. Staged rows are preserved for the next normalization/mapping phase.
 
 ## Deployed Worker
@@ -21,7 +21,7 @@ The `manga-admin` Worker has been deployed in the separate Manga-host Cloudflare
 - D1 binding: `DB` → `manga_catalog`
 - Static assets: `ASSETS`
 
-The Worker is deployed, but admin access remains locked until the owner adds the `ADMIN_TOKEN` secret in Cloudflare. In Workers & Pages, open `manga-admin` → Settings → Variables and Secrets → Add → Secret. Set the variable name to `ADMIN_TOKEN` and paste the private token supplied to the owner. Do not add it to Git, Wrangler config, or the HTML source.
+The `ADMIN_TOKEN` secret is configured. Because the initial token was exposed during setup, rotate it in Workers & Pages → `manga-admin` → Settings → Variables and Secrets before importing production CSVs. Use a fresh random value and never add it to Git, Wrangler config, or the HTML source. After rotation, reconnect to the dashboard with the new token.
 
 ## Deploy
 
@@ -45,4 +45,8 @@ The public `manga-api` Worker is intentionally not modified. The dashboard Worke
 
 Keep the dashboard tab open while it imports. Android may suspend or kill a background tab; completed batches remain in D1. If the tab is interrupted, reopen the dashboard, reconnect, reselect the exact same CSV file, and start again. The importer scans the file from the beginning to skip already-staged rows, so resume is safe but may take time for very large files.
 
-The current implementation assumes the selected file is the same snapshot when resuming. If the CSV contents change, start a new batch rather than reusing the old one.
+The resume guard compares dataset, filename, file size, modification time, and the stored row-index sequence. These checks catch ordinary file-selection mistakes, but they are not a cryptographic content hash; always reselect the original snapshot when resuming. If the file changes, start a new batch.
+
+## Smoke test
+
+A 3-record CSV was imported through the live dashboard into D1 and verified directly. The batch completed with 3 imported, 0 skipped, and 0 failed. Stored payloads preserved a quoted comma, escaped double quotes, and Bengali Unicode text. The test batch and its three staging rows were then deleted and the zero-row cleanup was verified. This is a small end-to-end test only; it does not validate the 633 MB release files or ImgDB uploads.
