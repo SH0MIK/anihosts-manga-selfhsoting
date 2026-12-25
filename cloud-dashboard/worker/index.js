@@ -82,14 +82,22 @@ async function imgdbReadback(env, publicUrl, expectedHash) {
     throw new Error("ImgDB returned an unsafe public URL.");
   }
 
-  // Readback runs through the Railway bridge so ImgDB sees a different
-  // outbound network path from the direct Cloudflare Worker request.
-  const bridgeUrl = "https://anivault-api.up.railway.app/bridge/imgdb/" + encodeURIComponent(imageId);
+  // Readback runs through the separately hosted Altare bridge. The ImgDB
+  // API key remains on the Worker for uploads/account checks and is never
+  // sent to the bridge; only the dedicated bridge token crosses this hop.
+  if (!env.IMGDB_BRIDGE_URL || !env.IMGDB_BRIDGE_TOKEN) {
+    throw new Error("ImgDB readback bridge is not configured.");
+  }
+  const bridgeOrigin = new URL(env.IMGDB_BRIDGE_URL);
+  if (bridgeOrigin.protocol !== "https:" || bridgeOrigin.username || bridgeOrigin.password) {
+    throw new Error("ImgDB bridge URL must be a valid HTTPS origin.");
+  }
+  const bridgeUrl = bridgeOrigin.origin + "/bridge/imgdb/" + encodeURIComponent(imageId);
   const response = await fetch(bridgeUrl, {
     method: "GET",
     headers: {
       "accept": "image/*",
-      "x-imgdb-api-key": env.IMGDB_API_KEY
+      "x-bridge-token": env.IMGDB_BRIDGE_TOKEN
     },
     redirect: "manual",
     signal: AbortSignal.timeout(25000)
@@ -101,8 +109,8 @@ async function imgdbReadback(env, publicUrl, expectedHash) {
       (detail ? ": " + detail : ".")
     );
   }
-  if (response.headers.get("x-imgdb-bridge") !== "railway") {
-    throw new Error("ImgDB readback did not come through the trusted Railway bridge.");
+  if (response.headers.get("x-imgdb-bridge") !== "altare") {
+    throw new Error("ImgDB readback did not come through the trusted Altare bridge.");
   }
   const type = (response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
   if (!IMGDB_ALLOWED_TYPES.has(type)) throw new Error("ImgDB readback returned an unsupported image type.");
