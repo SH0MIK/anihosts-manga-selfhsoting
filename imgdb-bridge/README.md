@@ -31,7 +31,7 @@ Accept: image/*
 
 The bridge validates the token and image ID, then requests the fixed upstream URL `https://imgdb.xyz/i/{imageId}` with the ImgDB bearer key. It does not accept arbitrary URLs, methods, or caller-supplied upstream headers.
 
-Successful responses stream the image bytes with the actual image content type and `x-imgdb-bridge: altare`. Only JPEG, PNG, WebP, and AVIF are accepted, with a hard 1.95 MB response limit. Redirects are not followed. Errors do not expose upstream response bodies or secrets.
+Successful responses stream the image bytes with the actual image content type and `x-imgdb-bridge: altare`. Only JPEG, PNG, WebP, and AVIF are accepted, with a hard 1.95 MB response limit. Same-host redirects are followed only while the final hostname remains `imgdb.xyz`. Errors do not expose upstream response bodies or secrets.
 
 ## Deploy from Altare
 
