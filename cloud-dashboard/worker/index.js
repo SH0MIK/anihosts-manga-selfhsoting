@@ -139,7 +139,11 @@ async function uploadImgdbBytes(env, { assetKey, assetKind, bytes, mimeType }) {
   ).bind(assetKey).first();
 
   if (prior?.upload_state === "verified" && prior.source_checksum_sha256 === checksum && prior.public_url) {
-    return { success: true, alreadyVerified: true, assetKey, fileId: prior.storage_file_id, url: prior.public_url, mimeType: prior.mime_type, byteSize: prior.byte_size };
+    // Re-check the saved receipt through the currently configured bridge.
+    // This makes the existing pilot receipt useful for bridge cutover tests
+    // without creating another ImgDB object.
+    const check = await imgdbReadback(env, prior.public_url, checksum);
+    return { success: true, alreadyVerified: true, assetKey, fileId: prior.storage_file_id, url: prior.public_url, mimeType: check.mimeType, byteSize: check.byteSize, checksum: check.checksum };
   }
   if (prior?.storage_file_id && prior.public_url) {
     if (prior.source_checksum_sha256 !== checksum) throw new Error("This asset key already points to a different image. Use a new asset key; the previous ImgDB object was not overwritten.");
