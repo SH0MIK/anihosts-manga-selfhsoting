@@ -239,7 +239,25 @@
         }
         state.batchId = batchId;
         const existing = await api("/api/admin/batches/" + encodeURIComponent(batchId));
-        const resumeAt = Number(existing.batch.records_imported || 0);
+        const savedMeta = parseJson(existing.batch.metadata_json);
+        if (
+          savedMeta.dataset !== dataset ||
+          savedMeta.fileName !== file.name ||
+          Number(savedMeta.fileSize) !== file.size ||
+          Number(savedMeta.lastModified) !== file.lastModified
+        ) {
+          throw new Error("This selected file does not match the saved import snapshot. Choose the original CSV or start a separate import.");
+        }
+        const resumeAt = Number(existing.batch.staged_rows || 0);
+        const importedCount = Number(existing.batch.records_imported || 0);
+        const firstRow = existing.batch.first_row;
+        const lastRow = existing.batch.last_row;
+        if (
+          resumeAt !== importedCount ||
+          (resumeAt > 0 && (Number(firstRow) !== 0 || Number(lastRow) !== resumeAt - 1))
+        ) {
+          throw new Error("Saved import rows are not a continuous sequence. Import paused safely; do not restart this batch.");
+        }
         let rowIndex = 0, importedThisRun = 0, header = null, pending = [], bytesRead = 0;
         const parser = new CSVParser(), decoder = new TextDecoder("utf-8");
         const chunkSize = 512 * 1024;
