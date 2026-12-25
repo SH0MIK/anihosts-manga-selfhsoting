@@ -84,9 +84,18 @@ async function imgdbReadback(env, publicUrl, expectedHash) {
   const response = await fetch(url.toString(), {
     method: "GET",
     headers: { "accept": "image/*" },
+    referrerPolicy: "no-referrer",
     redirect: "follow"
   });
-  if (!response.ok) throw new Error("ImgDB readback returned HTTP " + response.status + ".");
+  if (!response.ok) {
+    const detail = (await response.clone().text()).slice(0, 240).replace(/[\\r\\n\\t]+/g, " ");
+    const finalUrl = new URL(response.url || url.toString());
+    throw new Error(
+      "ImgDB readback returned HTTP " + response.status +
+      " from " + finalUrl.hostname + finalUrl.pathname +
+      (detail ? ": " + detail : ".")
+    );
+  }
   const type = (response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
   if (!IMGDB_ALLOWED_TYPES.has(type)) throw new Error("ImgDB readback returned an unsupported image type.");
   const length = Number(response.headers.get("content-length") || 0);
