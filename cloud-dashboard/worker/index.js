@@ -87,7 +87,7 @@ async function imgdbReadback(publicUrl, expectedHash) {
 async function uploadImgdbBytes(env, { assetKey, assetKind, bytes, mimeType }) {
   if (!env.IMGDB_API_KEY) throw new Error("ImgDB is not configured. Add the IMGDB_API_KEY Worker secret first.");
   if (!assetKey || assetKey.length > 300) throw new Error("A valid asset key is required.");
-  if (!["test", "chapter_page", "poster", "banner"].includes(assetKind)) throw new Error("Unsupported image asset type.");
+  if (!["other", "chapter_page", "poster", "banner"].includes(assetKind)) throw new Error("Unsupported image asset type.");
   if (!IMGDB_ALLOWED_TYPES.has(mimeType)) throw new Error("Only JPEG, PNG, WebP and AVIF images are supported.");
   if (!(bytes instanceof Uint8Array) || bytes.byteLength < 1 || bytes.byteLength > IMGDB_MAX_IMAGE_BYTES) {
     throw new Error("Image must be between 1 byte and 1.95 MB.");
@@ -183,7 +183,7 @@ async function handleAdmin(request, env, url) {
     if (bytes.byteLength > IMGDB_MAX_IMAGE_BYTES) return fail("Test image must be 1.95 MB or smaller.");
     const assetKey = String(request.headers.get("x-asset-key") || "").trim();
     try {
-      const result = await uploadImgdbBytes(env, { assetKey, assetKind: "test", bytes, mimeType });
+      const result = await uploadImgdbBytes(env, { assetKey, assetKind: "other", bytes, mimeType });
       return json(result);
     } catch (error) {
       return fail(error instanceof Error ? error.message : "ImgDB test upload failed.", 502);
