@@ -70,10 +70,20 @@ function stripSecrets(value) {
 
 async function imgdbReadback(env, publicUrl, expectedHash) {
   const url = new URL(publicUrl);
-  if (url.protocol !== "https:" || url.username || url.password) throw new Error("ImgDB returned an unsafe public URL.");
+  if (
+    url.protocol !== "https:" ||
+    url.hostname !== "imgdb.xyz" ||
+    url.username ||
+    url.password ||
+    !url.pathname.startsWith("/i/")
+  ) {
+    throw new Error("ImgDB returned an unsafe public URL.");
+  }
+  // Public image reads are unauthenticated. Omitting Referer also avoids
+  // triggering ImgDB's browser hotlink allow-list during server-side checks.
   const response = await fetch(url.toString(), {
     method: "GET",
-    headers: { "authorization": "Bearer " + env.IMGDB_API_KEY, "accept": "image/*" },
+    headers: { "accept": "image/*" },
     redirect: "follow"
   });
   if (!response.ok) throw new Error("ImgDB readback returned HTTP " + response.status + ".");
