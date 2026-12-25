@@ -77,9 +77,14 @@
           <div id="datasetCounts" class="dataset-list"><div class="empty">Connect to view staged datasets.</div></div>
         </section>
         <section class="panel" id="storage">
-          <div class="panelhead"><div><h2>ImgDB storage</h2><span class="badge">LOCKED</span></div></div>
-          <p class="hint">Media transfer is intentionally not enabled yet. First we need to verify the ImgDB API key, account quota, upload limits and readback behavior.</p>
-          <div class="note warning">No poster, banner or chapter image will be uploaded by this dashboard build.</div>
+          <div class="panelhead"><div><h2>ImgDB storage</h2><p class="hint">Private server-side key · quota check · verified upload pilot</p></div><span id="imgdbBadge" class="badge">NOT VERIFIED</span></div>
+          <p class="hint">The API key never enters this page. The Worker calls ImgDB directly and stores upload receipts in D1.</p>
+          <button id="checkImgdb" class="btn secondary full" type="button" disabled>Verify ImgDB account & quota</button>
+          <pre id="imgdbAccount" class="note" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto">Connect the admin dashboard, then verify ImgDB.</pre>
+          <div class="field"><label for="imgdbTestFile">Small test image (JPEG, PNG, WebP or AVIF · max 1.95 MB)</label><input id="imgdbTestFile" type="file" accept="image/jpeg,image/png,image/webp,image/avif"></div>
+          <button id="testImgdbUpload" class="btn full" type="button" disabled>Upload test image & verify readback</button>
+          <div id="imgdbTestResult" class="small" style="margin-top:10px" aria-live="polite">Bulk source-image transfer remains locked until the pilot passes and source-host permissions are checked.</div>
+          <div id="imgdbRecent" class="dataset-list" style="margin-top:12px"><div class="empty">No storage receipts loaded.</div></div>
         </section>
       </aside>
     </section>
@@ -114,6 +119,8 @@
         $("authMessage").textContent = "Secure connection established.";
         setConnected(true);
         await refreshStatus();
+        $("checkImgdb").disabled = false;
+        await loadImgdbRecent();
       } catch (error) {
         state.token = "";
         sessionStorage.removeItem("mangaAdminToken");
@@ -151,7 +158,7 @@
     $("dataset").addEventListener("change", () => { if (state.file) $("startImport").disabled = !state.token; });
     $("connect").addEventListener("click", connect);
     $("adminToken").addEventListener("keydown", event => { if (event.key === "Enter") connect(); });
-    $("logout").addEventListener("click", () => { state.token = ""; sessionStorage.removeItem("mangaAdminToken"); setConnected(false); $("authMessage").textContent = "Disconnected."; $("startImport").disabled = true; });
+    $("logout").addEventListener("click", () => { state.token = ""; sessionStorage.removeItem("mangaAdminToken"); setConnected(false); $("authMessage").textContent = "Disconnected."; $("startImport").disabled = true; $("checkImgdb").disabled = true; $("testImgdbUpload").disabled = true; });
     $("refresh").addEventListener("click", () => refreshStatus().catch(e => setMessage(e.message, true)));
     $("pauseImport").addEventListener("click", () => {
       state.paused = !state.paused;
@@ -310,6 +317,53 @@
         state.running = false; state.paused = false; $("pauseImport").classList.add("hidden"); $("startImport").disabled = !state.file || !state.token;
       }
     }
+
+    async function checkImgdbAccount() {
+      $("imgdbAccount").textContent = "Checking ImgDB account…";
+      try {
+        const data = await api("/api/admin/storage/account");
+        $("imgdbAccount").textContent = JSON.stringify(data.account, null, 2);
+        $("imgdbBadge").textContent = "CONNECTED";
+        $("imgdbBadge").classList.add("done");
+        $("imgdbTestResult").textContent = "Account authenticated. Review the returned quota/plan details before testing an upload.";
+      } catch (error) {
+        $("imgdbBadge").textContent = "NOT VERIFIED";
+        $("imgdbAccount").textContent = error.message;
+      }
+    }
+    async function testImgdbUpload() {
+      const file = $("imgdbTestFile").files?.[0];
+      if (!file) { $("imgdbTestResult").textContent = "Choose a small image first."; return; }
+      if (file.size > 1950000) { $("imgdbTestResult").textContent = "That image is larger than ImgDB's 1.95 MB per-image limit."; return; }
+      if (!["image/jpeg","image/png","image/webp","image/avif"].includes(file.type)) { $("imgdbTestResult").textContent = "Choose a JPEG, PNG, WebP or AVIF image."; return; }
+      $("testImgdbUpload").disabled = true;
+      $("imgdbTestResult").textContent = "Uploading one test image and checking its public readback…";
+      try {
+        const response = await fetch("/api/admin/storage/test-upload", {
+          method: "POST",
+          headers: { "authorization": "Bearer " + state.token, "content-type": file.type, "x-asset-key": "pilot:" + (crypto.randomUUID ? crypto.randomUUID() : Date.now()) },
+          body: file
+        });
+        const data = await response.json();
+        if (!response.ok || data.success === false) throw new Error(data.error?.message || "Test upload failed.");
+        $("imgdbTestResult").textContent = "Verified: " + data.fileId + " · " + fmt(data.byteSize) + " bytes · checksum matched on readback.";
+        await loadImgdbRecent();
+      } catch (error) {
+        $("imgdbTestResult").textContent = error.message;
+      } finally {
+        $("testImgdbUpload").disabled = !state.token;
+      }
+    }
+    async function loadImgdbRecent() {
+      try {
+        const data = await api("/api/admin/storage/recent");
+        $("imgdbRecent").innerHTML = data.uploads.length ? data.uploads.map(x => '<div class="batch-item"><div class="batch-left"><strong>' + escapeHtml(x.asset_kind) + '</strong><span>' + escapeHtml(x.storage_file_id || x.asset_key) + ' · ' + fmt(x.byte_size) + ' bytes</span></div><div class="batch-right"><span class="badge ' + (x.upload_state === "verified" ? "done" : "") + '">' + escapeHtml(x.upload_state) + '</span></div></div>').join("") : '<div class="empty">No ImgDB uploads yet.</div>';
+      } catch (error) { $("imgdbRecent").textContent = error.message; }
+    }
+    $("checkImgdb").addEventListener("click", checkImgdbAccount);
+    $("testImgdbUpload").addEventListener("click", testImgdbUpload);
+    $("imgdbTestFile").addEventListener("change", () => { $("testImgdbUpload").disabled = !state.token || !$("imgdbTestFile").files?.length; });
+
     $("startImport").addEventListener("click", runImport);
     if (state.token) { $("adminToken").value = ""; connect(); }
   </script>
