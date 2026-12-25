@@ -70,20 +70,21 @@ function stripSecrets(value) {
 
 async function imgdbReadback(env, publicUrl, expectedHash) {
   const url = new URL(publicUrl);
-  const match = url.pathname.match(/^\\/i\\/([A-Za-z0-9_-]{1,160})\\/?$/);
+  const pathParts = url.pathname.split("/").filter(Boolean);
+  const imageId = pathParts.length === 2 && pathParts[0] === "i" ? pathParts[1] : "";
   if (
     url.protocol !== "https:" ||
     url.hostname !== "imgdb.xyz" ||
     url.username ||
     url.password ||
-    !match
+    !/^[A-Za-z0-9_-]{1,160}$/.test(imageId)
   ) {
     throw new Error("ImgDB returned an unsafe public URL.");
   }
 
   // Readback runs through the Railway bridge so ImgDB sees a different
   // outbound network path from the direct Cloudflare Worker request.
-  const bridgeUrl = "https://anivault-api.up.railway.app/bridge/imgdb/" + encodeURIComponent(match[1]);
+  const bridgeUrl = "https://anivault-api.up.railway.app/bridge/imgdb/" + encodeURIComponent(imageId);
   const response = await fetch(bridgeUrl, {
     method: "GET",
     headers: {
