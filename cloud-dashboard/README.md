@@ -50,3 +50,7 @@ The resume guard compares dataset, filename, file size, modification time, and t
 ## Smoke test
 
 A 3-record CSV was imported through the live dashboard into D1 and verified directly. The batch completed with 3 imported, 0 skipped, and 0 failed. Stored payloads preserved a quoted comma, escaped double quotes, and Bengali Unicode text. The test batch and its three staging rows were then deleted and the zero-row cleanup was verified. This is a small end-to-end test only; it does not validate the 633 MB release files or ImgDB uploads.
+
+## Latest deployment
+
+The resume-guard Worker update from commit `b25f80a` was uploaded to the Manga-host account on 2026-12-25. Cloudflare confirmed the new version is receiving 100% of traffic, and the existing `ADMIN_TOKEN`, `ASSETS`, and `DB` bindings were preserved. The dashboard's static assets were retained unchanged. The owner rotated `ADMIN_TOKEN` separately; reconnect with the new value before the next admin session.
